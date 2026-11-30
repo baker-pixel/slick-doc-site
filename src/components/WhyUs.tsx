@@ -66,10 +66,10 @@ export function WhyUs() {
           transition={{ duration: 0.5 }}
           className="text-center mb-12"
         >
-          <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
+          <span className="eyebrow mb-4">
             The Orange Door Difference
           </span>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-display font-semibold text-foreground mb-4">
+          <h2 className="section-title mb-4">
             Why Business Owners Choose Us
           </h2>
           <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
@@ -85,7 +85,7 @@ export function WhyUs() {
               initial={{ opacity: 0, y: 20 }}
               animate={isInView ? { opacity: 1, y: 0 } : {}}
               transition={{ duration: 0.5, delay: index * 0.1 }}
-              className="p-6 rounded-xl bg-card border border-border hover:border-primary/50 transition-colors"
+              className="p-6 surface-card"
             >
               <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
                 <item.icon className="text-primary" size={24} />

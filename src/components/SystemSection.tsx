@@ -83,15 +83,14 @@ export function SystemSection() {
           transition={{ duration: 0.5 }}
           className="text-center mb-16"
         >
-          <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
+          <span className="eyebrow mb-4">
             We Execute Everything
           </span>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-display font-semibold text-foreground mb-4">
+          <h2 className="section-title mb-4">
             The 6-Step <span className="text-gradient">SYSTEM</span>
           </h2>
           <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
-            <span className="font-semibold text-foreground">We handle all 6 steps—you handle zero.</span>{" "}
-            This is the complete done-for-you marketing engine we build and run for you.
+            The complete done-for-you marketing engine we build and run for you.
           </p>
         </motion.div>
 
@@ -105,7 +104,10 @@ export function SystemSection() {
           {systemSteps.map((step, index) => (
             <button
               key={index}
+              type="button"
               onClick={() => setActiveStep(index)}
+              aria-pressed={activeStep === index}
+              aria-label={`Step ${index + 1}: ${step.title}`}
               className={cn(
                 "w-12 h-12 sm:w-16 sm:h-16 rounded-xl flex items-center justify-center font-display font-bold text-xl sm:text-2xl transition-all duration-300",
                 activeStep === index
@@ -140,7 +142,7 @@ export function SystemSection() {
                 })()}
               </div>
               <div>
-                <div className="text-sm font-medium text-primary mb-1">
+                <div className="text-sm font-medium mb-1" style={{ color: "hsl(var(--orange-text))" }}>
                   {systemSteps[activeStep].subtitle}
                 </div>
                 <h3 className="text-xl sm:text-2xl md:text-3xl font-display font-semibold text-foreground mb-3">
@@ -157,15 +159,17 @@ export function SystemSection() {
         {/* All Steps Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {systemSteps.map((step, index) => (
-            <motion.div
+            <motion.button
+              type="button"
               key={step.title}
               initial={{ opacity: 0, y: 30 }}
               animate={isInView ? { opacity: 1, y: 0 } : {}}
               transition={{ duration: 0.5, delay: 0.3 + index * 0.1 }}
+              aria-pressed={activeStep === index}
               className={cn(
-                "p-6 rounded-xl border transition-all duration-300 cursor-pointer",
+                "p-6 rounded-xl border text-left transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg",
                 activeStep === index
-                  ? "border-primary bg-primary/5"
+                  ? "border-primary bg-primary/5 shadow-md"
                   : "border-border bg-card hover:border-primary/50"
               )}
               onClick={() => setActiveStep(index)}
@@ -183,10 +187,10 @@ export function SystemSection() {
                 </div>
                 <div>
                   <h4 className="font-semibold text-foreground">{step.title}</h4>
-                  <p className="text-xs text-primary">{step.subtitle}</p>
+                  <p className="text-xs font-medium" style={{ color: "hsl(var(--orange-text))" }}>{step.subtitle}</p>
                 </div>
               </div>
-            </motion.div>
+            </motion.button>
           ))}
         </div>
       </div>

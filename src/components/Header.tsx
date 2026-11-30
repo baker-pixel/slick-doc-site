@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "react-router-dom";
+import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/BrandLogo";
 import { getClientPortalOrigin } from "@/lib/getPortalUrl";
 
@@ -17,6 +18,24 @@ export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
   const isHomePage = location.pathname === "/";
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => setIsMenuOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setIsMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isMenuOpen]);
+
   const portalAuthUrl = `${getClientPortalOrigin()}/portal/auth`;
 
   const handleNavClick = (href: string) => {
@@ -26,7 +45,12 @@ export function Header() {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 glass-effect border-b border-border/50">
+    <header
+      className={cn(
+        "fixed top-0 left-0 right-0 z-50 glass-effect border-b transition-shadow duration-300",
+        scrolled ? "border-border shadow-md" : "border-border/40"
+      )}
+    >
       <nav className="container-wide mx-auto px-4 md:px-8 py-3">
         <div className="flex items-center justify-between gap-8">
           {/* Logo */}
@@ -41,7 +65,13 @@ export function Header() {
                 <Link
                   key={link.href}
                   to={link.href}
-                  className="text-muted-foreground hover:text-foreground transition-colors font-medium"
+                  aria-current={location.pathname === link.href ? "page" : undefined}
+                  className={cn(
+                    "relative py-1 font-medium transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-primary after:transition-transform after:duration-300",
+                    location.pathname === link.href
+                      ? "text-foreground after:scale-x-100"
+                      : "text-muted-foreground after:scale-x-0 hover:after:scale-x-100"
+                  )}
                 >
                   {link.label}
                 </Link>
@@ -63,13 +93,8 @@ export function Header() {
               <LogIn size={16} />
               Sign In
             </a>
-            <Link to="/signup">
-              <Button variant="outline" className="border-primary text-primary hover:bg-primary hover:text-primary-foreground">
-                Sign Up
-              </Button>
-            </Link>
             <Link to="/quick-analysis">
-              <Button className="bg-primary hover:bg-orange-dark text-primary-foreground">
+              <Button className="bg-cta hover:bg-cta-hover text-white">
                 Get Your Gap Analysis
               </Button>
             </Link>
@@ -77,9 +102,10 @@ export function Header() {
 
           {/* Mobile Menu Button */}
           <button
-            className="md:hidden p-2"
+            className="md:hidden p-2 -mr-2 rounded-md"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             aria-label="Toggle menu"
+            aria-expanded={isMenuOpen}
           >
             {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
@@ -123,13 +149,15 @@ export function Header() {
                 >
                   Sign In
                 </a>
-                <Link to="/signup" onClick={() => setIsMenuOpen(false)}>
-                  <Button variant="outline" className="w-full border-primary text-primary hover:bg-primary hover:text-primary-foreground">
-                    Sign Up
-                  </Button>
+                <Link
+                  to="/signup"
+                  className="text-muted-foreground hover:text-foreground transition-colors font-medium py-2"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  Sign Up
                 </Link>
                 <Link to="/quick-analysis" onClick={() => setIsMenuOpen(false)}>
-                  <Button className="bg-primary hover:bg-orange-dark text-primary-foreground w-full mt-2">
+                  <Button className="bg-cta hover:bg-cta-hover text-white w-full mt-2">
                     Get Your Gap Analysis
                   </Button>
                 </Link>

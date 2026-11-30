@@ -6,7 +6,7 @@ export function Footer() {
   // point at "/#section" or the click does nothing.
   const anchorBase = useLocation().pathname === "/" ? "" : "/";
   return (
-    <footer className="bg-navy text-navy-light border-t border-border/10">
+    <footer className="bg-navy text-cream border-t border-border/10">
       <div className="container-wide mx-auto section-padding py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Brand */}
@@ -14,7 +14,7 @@ export function Footer() {
             <Link to="/" className="flex items-center gap-3 mb-4">
               <BrandLogo tone="onDark" className="h-12" />
             </Link>
-            <p className="text-cream/60 max-w-sm">
+            <p className="text-cream/70 max-w-sm">
               East Tennessee&apos;s digital marketing consultancy built for small
               businesses. Predictable growth through our proven 6-Step SYSTEM.
             </p>
@@ -27,7 +27,7 @@ export function Footer() {
               <li>
                 <a
                   href={`${anchorBase}#about`}
-                  className="text-cream/60 hover:text-primary transition-colors"
+                  className="text-cream/70 hover:text-primary transition-colors"
                 >
                   About Us
                 </a>
@@ -35,7 +35,7 @@ export function Footer() {
               <li>
                 <a
                   href={`${anchorBase}#system`}
-                  className="text-cream/60 hover:text-primary transition-colors"
+                  className="text-cream/70 hover:text-primary transition-colors"
                 >
                   The SYSTEM
                 </a>
@@ -43,7 +43,7 @@ export function Footer() {
               <li>
                 <a
                   href={`${anchorBase}#pricing`}
-                  className="text-cream/60 hover:text-primary transition-colors"
+                  className="text-cream/70 hover:text-primary transition-colors"
                 >
                   Pricing
                 </a>
@@ -51,7 +51,7 @@ export function Footer() {
               <li>
                 <a
                   href={`${anchorBase}#contact`}
-                  className="text-cream/60 hover:text-primary transition-colors"
+                  className="text-cream/70 hover:text-primary transition-colors"
                 >
                   Contact
                 </a>
@@ -64,29 +64,29 @@ export function Footer() {
             <h4 className="font-semibold text-cream mb-4">Services</h4>
             <ul className="space-y-2">
               <li>
-                <span className="text-cream/60">Search & Visibility</span>
+                <Link to="/system" className="text-cream/70 hover:text-primary transition-colors">Search & Visibility</Link>
               </li>
               <li>
-                <span className="text-cream/60">Yield Optimization</span>
+                <Link to="/system" className="text-cream/70 hover:text-primary transition-colors">Yield Optimization</Link>
               </li>
               <li>
-                <span className="text-cream/60">Sequence & Nurture</span>
+                <Link to="/system" className="text-cream/70 hover:text-primary transition-colors">Sequence & Nurture</Link>
               </li>
               <li>
-                <span className="text-cream/60">Metrics & Improvement</span>
+                <Link to="/system" className="text-cream/70 hover:text-primary transition-colors">Metrics & Improvement</Link>
               </li>
             </ul>
           </div>
         </div>
 
         <div className="border-t border-cream/10 mt-12 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <p className="text-cream/50 text-sm">
+          <p className="text-cream/60 text-sm">
             © {new Date().getFullYear()} Orange Door Marketing. All rights
             reserved.
           </p>
-          <p className="text-cream/50 text-sm flex gap-4">
-            <a href="/privacy-policy" className="hover:text-cream">Privacy Policy</a>
-            <a href="/terms-of-service" className="hover:text-cream">Terms of Service</a>
+          <p className="text-cream/60 text-sm flex gap-4">
+            <a href="/privacy-policy" className="hover:text-primary transition-colors">Privacy Policy</a>
+            <a href="/terms-of-service" className="hover:text-primary transition-colors">Terms of Service</a>
           </p>
         </div>
       </div>

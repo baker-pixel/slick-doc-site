@@ -196,10 +196,10 @@ const QuickAnalysis = () => {
               <BackButton />
             </div>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-3xl mx-auto text-center">
-              <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
+              <span className="eyebrow mb-4">
                 Free, about a minute
               </span>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-semibold text-foreground mb-4">
+              <h1 className="section-title mb-4">
                 Your Free Gap Analysis
               </h1>
               <p className="text-muted-foreground text-lg mb-8">

@@ -36,7 +36,7 @@ export function ClientLoginCTA() {
               <a href={`${getClientPortalOrigin()}/portal/auth`} className="w-full sm:w-auto">
                 <Button
                   size="lg"
-                  className="w-full sm:w-auto bg-primary hover:bg-orange-dark text-primary-foreground text-base px-8 py-6"
+                  className="w-full sm:w-auto bg-cta hover:bg-cta-hover text-white text-base px-8 py-6"
                 >
                   Sign In
                   <ArrowRight className="ml-2" size={18} />

@@ -8,6 +8,7 @@
     <meta name="author" content="Orange Door Marketing" />
     <meta name="theme-color" content="#F97316" />
     <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://orangedoormarketing.com/" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="alternate icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -28,10 +29,42 @@
     <meta name="twitter:title" content="Orange Door Marketing | Digital Marketing for East Tennessee SMBs" />
     <meta name="twitter:description" content="East Tennessee's digital marketing consultancy built for small businesses. Predictable growth through our proven 6-Step SYSTEM." />
     <meta name="twitter:image" content="https://orangedoormarketing.com/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "ProfessionalService",
+            "@id": "https://orangedoormarketing.com/#business",
+            "name": "Orange Door Marketing",
+            "url": "https://orangedoormarketing.com/",
+            "logo": "https://orangedoormarketing.com/favicon.png",
+            "image": "https://orangedoormarketing.com/og-image.png",
+            "description": "Done-for-you digital marketing for East Tennessee small businesses, delivered through a 6-Step SYSTEM.",
+            "areaServed": { "@type": "AdministrativeArea", "name": "East Tennessee" },
+            "sameAs": ["https://twitter.com/OrangeDoorTN"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://orangedoormarketing.com/#website",
+            "url": "https://orangedoormarketing.com/",
+            "name": "Orange Door Marketing",
+            "publisher": { "@id": "https://orangedoormarketing.com/#business" }
+          }
+        ]
+      }
+    </script>
   </head>
 
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:40rem;margin:4rem auto;padding:0 1rem;font-family:system-ui,sans-serif">
+        <h1>Orange Door Marketing</h1>
+        <p>Done-for-you digital marketing for East Tennessee small businesses. Our 6-Step SYSTEM handles search, conversion, nurture, closing, retention and reporting so you can focus on your business.</p>
+        <p><a href="/quick-analysis">Get your free Gap Analysis</a> &middot; <a href="/pricing">Pricing</a> &middot; <a href="/system">The SYSTEM</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
