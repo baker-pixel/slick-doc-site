@@ -164,8 +164,8 @@ export default function ScheduleCall() {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <main className="pt-24 sm:pt-28 md:pt-32 pb-20">
-        <div className="container-wide mx-auto section-padding">
+      <main className="pt-20 pb-20">
+        <div className="container-wide mx-auto section-padding pt-6 sm:pt-8 md:pt-10">
           <div className="mb-6">
             <BackButton />
           </div>
