@@ -34,7 +34,7 @@ export function ActionPlanSection({ actions }: ActionPlanSectionProps) {
     : { initial: { opacity: 0, x: -10 }, whileInView: { opacity: 1, x: 0 }, viewport: { once: true } };
 
   return (
-    <section className="bg-[#F7F8FA] px-10 py-12 md:px-14 border-b border-[rgba(0,0,0,0.06)]">
+    <section className="bg-[#F7F8FA] px-5 py-10 sm:px-10 sm:py-12 md:px-14 border-b border-[rgba(0,0,0,0.06)]">
       <div className="max-w-3xl">
         <motion.div {...reveal}>
           <p className="text-[#0F6E56] text-[11px] tracking-[0.12em] uppercase font-semibold mb-2">

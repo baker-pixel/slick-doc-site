@@ -99,6 +99,9 @@ body { margin: 0; }
    cards in half at page boundaries. Components mark what must stay whole. */
 [data-pdf-keep] { break-inside: avoid; page-break-inside: avoid; }
 h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
+/* A section is shorter than a page, so keep each whole: otherwise its small label is left at the
+   bottom of one page with a blank band under it, and the heading and cards start the next. */
+section { break-inside: avoid; page-break-inside: avoid; }
 </style>
 </head>
 <body>${bodyHtml}</body>

@@ -80,7 +80,7 @@ export function CoverSection({ businessName, clientDomain, reportDate, overallSc
   return (
     <section className="bg-white">
       {/* Page header */}
-      <div className="px-10 py-4 border-b border-[rgba(0,0,0,0.07)] flex items-center justify-between flex-wrap gap-3 md:px-14">
+      <div className="px-5 sm:px-10 py-4 border-b border-[rgba(0,0,0,0.07)] flex items-center justify-between flex-wrap gap-3 md:px-14">
         <div className="flex items-center gap-4 min-w-0">
           {/* The report is always white, so always the dark-text logo (never the theme-aware one). */}
           <BrandLogo tone="onLight" className="h-8 shrink-0" />
@@ -101,11 +101,11 @@ export function CoverSection({ businessName, clientDomain, reportDate, overallSc
       </div>
 
       {/* Hero card */}
-      <div className="px-10 py-8 md:px-14">
+      <div className="px-5 py-6 sm:px-10 sm:py-8 md:px-14">
         <motion.div
           {...reveal}
           transition={{ duration: printMode ? 0 : 0.5 }}
-          className="bg-white border border-[rgba(0,0,0,0.08)] rounded-xl p-8 flex flex-col sm:flex-row gap-8 items-center sm:items-start"
+          className="bg-white border border-[rgba(0,0,0,0.08)] rounded-xl p-5 sm:p-8 flex flex-col sm:flex-row gap-8 items-center sm:items-start"
         >
           <RingDial score={overallScore} />
 

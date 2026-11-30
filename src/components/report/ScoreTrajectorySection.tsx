@@ -18,19 +18,56 @@ interface ScoreTrajectorySectionProps {
   milestones: string[];
 }
 
-const CHART_X0 = 60;
-const CHART_X1 = 560;
-const CHART_TOP = 20;
-const CHART_BOTTOM = 190;
+/** Chart layouts. The phone one is narrower with bigger type, so the labels stay readable when the SVG shrinks to fit. */
+interface Dims { w: number; h: number; x0: number; x1: number; top: number; bottom: number; font: number; dot: number; endAnchor: "middle" | "end" }
+const DESKTOP: Dims = { w: 620, h: 240, x0: 60, x1: 560, top: 20, bottom: 190, font: 10, dot: 9, endAnchor: "middle" };
+const MOBILE: Dims = { w: 330, h: 230, x0: 36, x1: 312, top: 16, bottom: 186, font: 13, dot: 12, endAnchor: "end" };
 
-function yFor(score: number): number {
-  return CHART_BOTTOM - (Math.max(0, Math.min(100, score)) / 100) * (CHART_BOTTOM - CHART_TOP);
-}
+const yFor = (d: Dims, score: number) => d.bottom - (Math.max(0, Math.min(100, score)) / 100) * (d.bottom - d.top);
 
 /** Cubic bezier point at t, used both for the drawn path and for placing milestone dots exactly on it. */
 function bezierPoint(t: number, p0: number, p1: number, p2: number, p3: number): number {
   const mt = 1 - t;
   return mt ** 3 * p0 + 3 * mt ** 2 * t * p1 + 3 * mt * t ** 2 * p2 + t ** 3 * p3;
+}
+
+function TrajectoryChart({ d, currentScore, projectedScore, milestones, className }: { d: Dims; currentScore: number; projectedScore: number; milestones: string[]; className: string }) {
+  const todayY = yFor(d, currentScore);
+  const endY = yFor(d, projectedScore);
+  const c1x = d.x0 + (d.x1 - d.x0) * 0.4;
+  const c2x = d.x0 + (d.x1 - d.x0) * 0.6;
+  const curvePath = `M ${d.x0} ${todayY} C ${c1x} ${todayY}, ${c2x} ${endY}, ${d.x1} ${endY}`;
+  const areaPath = `${curvePath} L ${d.x1} ${d.bottom} L ${d.x0} ${d.bottom} Z`;
+  const dots = milestones.map((title, i) => {
+    const t = (i + 1) / (milestones.length + 1);
+    return { title, x: bezierPoint(t, d.x0, c1x, c2x, d.x1), y: bezierPoint(t, todayY, todayY, endY, endY), n: i + 1 };
+  });
+  return (
+    <svg viewBox={`0 0 ${d.w} ${d.h}`} className={className} role="img" aria-label={`Score today ${currentScore} out of 100, modeled to ${projectedScore} in three months if the action plan is followed`}>
+      {[0, 25, 50, 75, 100].map((g) => (
+        <g key={g}>
+          <line x1={d.x0} y1={yFor(d, g)} x2={d.x1} y2={yFor(d, g)} stroke={BORDER} strokeWidth={1} />
+          <text x={d.x0 - 8} y={yFor(d, g) + d.font * 0.35} textAnchor="end" fontSize={d.font} fill={MUTED}>{g}</text>
+        </g>
+      ))}
+
+      {/* Projected area + dashed line -- clearly a model, styled distinctly (dash + color) from the one real point */}
+      <path d={areaPath} fill={TEAL_BG} opacity={0.6} />
+      <path d={curvePath} fill="none" stroke={TEAL} strokeWidth={2} strokeDasharray="6 5" strokeLinecap="round" />
+
+      {dots.map((m) => (
+        <g key={m.n}>
+          <circle cx={m.x} cy={m.y} r={d.dot} fill="white" stroke={TEAL} strokeWidth={1.5} />
+          <text x={m.x} y={m.y + d.font * 0.36} textAnchor="middle" fontSize={d.font - 1} fontWeight={700} fill={TEAL_TEXT}>{m.n}</text>
+        </g>
+      ))}
+
+      {/* Today -- the one real, measured point */}
+      <circle cx={d.x0} cy={todayY} r={5} fill={INK} />
+      <text x={d.x0} y={d.bottom + d.font + 8} textAnchor="middle" fontSize={d.font} fill={MUTED}>Today</text>
+      <text x={d.x1} y={d.bottom + d.font + 8} textAnchor={d.endAnchor} fontSize={d.font} fill={MUTED}>3-month potential</text>
+    </svg>
+  );
 }
 
 export function ScoreTrajectorySection({ currentScore, aiReadinessScore, weakestPillar, milestones }: ScoreTrajectorySectionProps) {
@@ -41,23 +78,8 @@ export function ScoreTrajectorySection({ currentScore, aiReadinessScore, weakest
   const projectedScore = Math.min(96, Math.round(currentScore + (100 - currentScore) * 0.5));
   const gain = projectedScore - currentScore;
 
-  const todayY = yFor(currentScore);
-  const endY = yFor(projectedScore);
-  const c1x = CHART_X0 + (CHART_X1 - CHART_X0) * 0.4;
-  const c2x = CHART_X0 + (CHART_X1 - CHART_X0) * 0.6;
-
-  const curvePath = `M ${CHART_X0} ${todayY} C ${c1x} ${todayY}, ${c2x} ${endY}, ${CHART_X1} ${endY}`;
-  const areaPath = `${curvePath} L ${CHART_X1} ${CHART_BOTTOM} L ${CHART_X0} ${CHART_BOTTOM} Z`;
-
   const shownMilestones = milestones.slice(0, 4);
-  const milestoneDots = shownMilestones.map((title, i) => {
-    const t = (i + 1) / (shownMilestones.length + 1);
-    const x = bezierPoint(t, CHART_X0, c1x, c2x, CHART_X1);
-    const y = bezierPoint(t, todayY, todayY, endY, endY);
-    return { title, x, y, n: i + 1 };
-  });
 
-  const gridScores = [0, 25, 50, 75, 100];
   const printMode = usePrintMode();
   const reveal = printMode
     ? { animate: { opacity: 1, y: 0 } }
@@ -78,10 +100,10 @@ export function ScoreTrajectorySection({ currentScore, aiReadinessScore, weakest
   }
 
   return (
-    <section className="bg-white px-10 py-12 md:px-14 border-b border-[rgba(0,0,0,0.06)]">
+    <section className="bg-white px-5 py-10 sm:px-10 sm:py-12 md:px-14 border-b border-[rgba(0,0,0,0.06)]">
       <div className="max-w-3xl">
         <motion.div {...reveal}>
-          <div className="border border-[rgba(0,0,0,0.08)] rounded-xl p-6">
+          <div className="border border-[rgba(0,0,0,0.08)] rounded-xl p-4 sm:p-6">
             <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
               <div className="flex items-center gap-1.5">
                 <h3 className="text-[14px] font-semibold text-[#1A1D23]">Composite score trajectory</h3>
@@ -95,30 +117,8 @@ export function ScoreTrajectorySection({ currentScore, aiReadinessScore, weakest
               )}
             </div>
 
-            <svg viewBox="0 0 620 240" className="w-full h-auto">
-              {gridScores.map((s) => (
-                <g key={s}>
-                  <line x1={CHART_X0} y1={yFor(s)} x2={CHART_X1} y2={yFor(s)} stroke={BORDER} strokeWidth={1} />
-                  <text x={CHART_X0 - 8} y={yFor(s) + 3} textAnchor="end" fontSize="10" fill={MUTED}>{s}</text>
-                </g>
-              ))}
-
-              {/* Projected area + dashed line -- clearly a model, styled distinctly (dash + color) from the one real point */}
-              <path d={areaPath} fill={TEAL_BG} opacity={0.6} />
-              <path d={curvePath} fill="none" stroke={TEAL} strokeWidth={2} strokeDasharray="6 5" strokeLinecap="round" />
-
-              {milestoneDots.map((m) => (
-                <g key={m.n}>
-                  <circle cx={m.x} cy={m.y} r={9} fill="white" stroke={TEAL} strokeWidth={1.5} />
-                  <text x={m.x} y={m.y + 3.5} textAnchor="middle" fontSize="9" fontWeight={700} fill={TEAL_TEXT}>{m.n}</text>
-                </g>
-              ))}
-
-              {/* Today -- the one real, measured point */}
-              <circle cx={CHART_X0} cy={todayY} r={5} fill={INK} />
-              <text x={CHART_X0} y={CHART_BOTTOM + 16} textAnchor="middle" fontSize="10" fill={MUTED}>Today</text>
-              <text x={CHART_X1} y={CHART_BOTTOM + 16} textAnchor="middle" fontSize="10" fill={MUTED}>3-month potential</text>
-            </svg>
+            <TrajectoryChart d={DESKTOP} currentScore={currentScore} projectedScore={projectedScore} milestones={shownMilestones} className="hidden sm:block w-full h-auto" />
+            <TrajectoryChart d={MOBILE} currentScore={currentScore} projectedScore={projectedScore} milestones={shownMilestones} className="sm:hidden w-full h-auto" />
 
             {/* Legend */}
             <div className="flex flex-wrap items-center gap-5 mt-2 mb-1">
