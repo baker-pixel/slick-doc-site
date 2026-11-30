@@ -1,4 +1,5 @@
 import { scoreToStatus, mapPriority, type ReportData } from "@/components/report/ReportConfig";
+import { dedupeActions } from "./dedupeActions";
 import type { FollowUpScores } from "@/lib/followUp";
 
 // One definition of how a Quick Analysis scan becomes a report, shared by the
@@ -73,10 +74,12 @@ export const buildActions = (r: AnalysisResult) => {
     ...(r.actionPlan?.week2to4.tasks.map((t) => ({ title: t, description: "", tag: "Medium Term" as const })) || []),
     ...(r.actionPlan?.month2to3.tasks.map((t) => ({ title: t, description: "", tag: "Long Term" as const })) || []),
   ];
-  if (items.length > 0) return items;
+  if (items.length > 0) return dedupeActions(items);
   // No structured quick-wins/action-plan came back -- fall back to the raw recommendations.
-  return [...r.seo.recommendations, ...r.conversion.recommendations, ...r.technical.recommendations]
-    .map((rec, i) => ({ title: rec, description: "", tag: mapPriority("", i) }));
+  return dedupeActions(
+    [...r.seo.recommendations, ...r.conversion.recommendations, ...r.technical.recommendations]
+      .map((rec, i) => ({ title: rec, description: "", tag: mapPriority("", i) })),
+  );
 };
 
 // Mirrors the full Gap Analysis form's 6 SYSTEM categories -- but only

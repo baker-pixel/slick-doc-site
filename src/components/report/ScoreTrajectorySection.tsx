@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Info } from "lucide-react";
 import { usePrintMode } from "./PrintModeContext";
+import { scoreToStatus } from "./ReportConfig";
 
 const INK = "#1A1D23";
 const MUTED = "#8A8F9B";
@@ -63,7 +64,7 @@ export function ScoreTrajectorySection({ currentScore, aiReadinessScore, weakest
     : { initial: { opacity: 0, y: 20 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true } };
 
   const stats: { label: string; value: string; sub: string }[] = [
-    { label: "Composite score", value: `${currentScore}/100`, sub: currentScore >= 70 ? "Above local average" : "Below local average" },
+    { label: "Composite score", value: `${currentScore}/100`, sub: `${scoreToStatus(currentScore)} on our 0-100 scale` },
   ];
   if (typeof aiReadinessScore === "number") {
     stats.push({
@@ -88,7 +89,7 @@ export function ScoreTrajectorySection({ currentScore, aiReadinessScore, weakest
               </div>
               {gain > 0 && (
                 <div className="text-right bg-[#F7F8FA] border border-[rgba(0,0,0,0.06)] rounded-lg px-4 py-2">
-                  <div className="text-[10px] text-[#8A8F9B] uppercase tracking-[0.08em]">3-month potential</div>
+                  <div className="text-[10px] text-[#8A8F9B] uppercase tracking-[0.08em]">Modeled 3-month potential</div>
                   <div className="text-[18px] font-semibold" style={{ color: TEAL_TEXT }}>+{gain} pts</div>
                 </div>
               )}
