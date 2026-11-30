@@ -190,7 +190,7 @@ const QuickAnalysis = () => {
 
       <main className="pt-20">
         {/* Hero */}
-        <section className="section-padding bg-gradient-to-b from-cream to-background">
+        <section className="section-padding pt-6 sm:pt-8 md:pt-10 bg-gradient-to-b from-cream to-background">
           <div className="container-wide mx-auto">
             <div className="mb-4">
               <BackButton />
