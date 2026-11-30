@@ -1,17 +1,11 @@
--- Lead table lockdown, part 2 of 2: DESTRUCTIVE. Do NOT put this in supabase/migrations/ until
--- the new frontend is live.
+-- Lead table lockdown, part 2 of 2: drops the four open public policies.
 --
--- Why it lives here: `supabase db push` applies every pending file in migrations/, and the OLD
--- frontend (the build before wave 4) reads and writes gap_analysis_submissions directly with
--- the anon key. Dropping these policies first makes the public Gap Analysis form, the resume
--- links and the report pages fail for real visitors.
---
--- Order of operations:
---   1. apply supabase/migrations/20261126130000_gap_submission_access.sql   (additive)
---   2. deploy the frontend that calls the RPCs (create_gap_submission, ...)
---   3. smoke test in the live app: submit the form, resume via the emailed link,
---      open the report link, open the admin leads screens
---   4. THEN move this file into supabase/migrations/ and apply it
+-- APPLIED to production on 2026-11-30 through the Supabase MCP (never `db push`). Before applying:
+--   * the frontend that calls the RPCs (create_gap_submission, ...) was live (the form, report and
+--     dashboard chunks all ship them),
+--   * a dry run inside a rolled-back transaction showed the funnel RPCs still work as anon, direct
+--     anon select/insert/update are closed, and an admin session still sees the leads.
+--   * after applying, the public REST API returns [] for a direct read and an update.
 -- Rollback: recreate the four policies below (their original definitions are in this file's
 -- comments) and the old frontend works again.
 --
