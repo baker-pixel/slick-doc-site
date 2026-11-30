@@ -1,6 +1,7 @@
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkClientOrAdminAuth } from "../_shared/core/auth.ts";
+import { notificationFields } from "../_shared/client/notificationFields.ts";
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
 
@@ -15,7 +16,6 @@ interface NotificationRequest {
   title: string;
   description?: string;
   details?: Record<string, string | number>;
-  admin_email?: string;
   password?: string;
 }
 
@@ -31,7 +31,9 @@ const handler = async (req: Request): Promise<Response> => {
   try {
     const body: NotificationRequest = await req.json();
     client_account_id = body.client_account_id;
-    const { type, title, description, details, admin_email, password } = body;
+    const { type, password } = body;
+    // Everything the caller typed is escaped for the HTML body; the subject gets a one-line plain title.
+    const { rawTitle, title, description, details } = notificationFields(body);
 
     const auth = await checkClientOrAdminAuth(req, supabase, client_account_id, password);
     if (!auth.authorized) {
@@ -67,7 +69,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     switch (type) {
       case "deliverable":
-        subject = `New Deliverable Ready: ${title}`;
+        subject = `New Deliverable Ready: ${rawTitle}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a1a;">New Deliverable Available</h1>
@@ -86,7 +88,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "invoice":
-        subject = `New Invoice: ${title}`;
+        subject = `New Invoice: ${rawTitle}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a1a;">New Invoice</h1>
@@ -106,7 +108,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "analytics":
-        subject = `New Analytics Report: ${title}`;
+        subject = `New Analytics Report: ${rawTitle}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a1a;">New Analytics Report</h1>
@@ -127,7 +129,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "agreement_signed":
-        subject = `Agreement Signed: ${title}`;
+        subject = `Agreement Signed: ${rawTitle}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a1a;">Agreement Signed</h1>
@@ -145,7 +147,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "milestone_completed":
-        subject = `Milestone Complete: ${title}`;
+        subject = `Milestone Complete: ${rawTitle}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a1a;">Project Milestone Completed</h1>
@@ -164,7 +166,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "project_update_response":
-        subject = `Update on Your Project: ${title}`;
+        subject = `Update on Your Project: ${rawTitle}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a1a;">Project Update Available</h1>
@@ -197,7 +199,14 @@ const handler = async (req: Request): Promise<Response> => {
         .eq("key", "admin_notification_email")
         .single();
       
-      recipientEmail = setting?.value || admin_email || "admin@example.com";
+      // Never from the request body: the caller must not choose who gets this email.
+      if (!setting?.value) {
+        console.error("agreement_signed: admin_notification_email is not configured");
+        return new Response(JSON.stringify({ error: "Admin notification email is not configured" }), {
+          status: 500, headers: { "Content-Type": "application/json", ...corsHeaders },
+        });
+      }
+      recipientEmail = setting.value;
     }
 
     const emailResponse = await resend.emails.send({

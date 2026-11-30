@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkClientOrAdminAuth, isServiceRequest } from "../_shared/core/auth.ts";
 import { unlockReadySteps } from "../_shared/client/workflowUnlock.ts";
+import { workflowBelongsToClient } from "../_shared/client/workflowOwnership.ts";
 import { functionErrorAlert } from "../_shared/client/alerts.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
@@ -38,6 +39,10 @@ serve(async (req) => {
     if (!isServer) {
       const auth = await checkClientOrAdminAuth(req, supabase, client_id, password);
       if (!auth.authorized) return json({ error: "Unauthorized" }, 401);
+      // A client is authorised for ONE client account; the workflow must be that account's.
+      if (auth.role === "client" && !(await workflowBelongsToClient(supabase, workflow_id, client_id))) {
+        return json({ error: "Forbidden" }, 403);
+      }
     }
 
     // completeWorkflowStep.ts calls this fire-and-forget from the browser --
