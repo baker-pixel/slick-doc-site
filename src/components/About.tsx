@@ -1,34 +1,8 @@
 import { motion } from "framer-motion";
 import { useInView } from "framer-motion";
 import { useRef } from "react";
-import { MapPin, GraduationCap, Users, Target } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
-const values = [
-  {
-    icon: MapPin,
-    title: "100% Done-For-You",
-    description:
-      "You don't lift a finger. We handle every aspect of your digital marketing—strategy, execution, optimization, and reporting.",
-  },
-  {
-    icon: GraduationCap,
-    title: "Zero Learning Curve",
-    description:
-      "No training required. No software to learn. No tasks on your plate. We're your complete outsourced marketing department.",
-  },
-  {
-    icon: Users,
-    title: "Built for Busy Owners",
-    description:
-      "You're running a business, not learning marketing. We take it completely off your hands so you can focus on what you do best.",
-  },
-  {
-    icon: Target,
-    title: "Full Accountability",
-    description:
-      "We own the results. Monthly reports show exactly what we're doing and how it's working. You just review the wins.",
-  },
-];
 
 export function About() {
   const ref = useRef(null);
@@ -44,7 +18,7 @@ export function About() {
             animate={isInView ? { opacity: 1, x: 0 } : {}}
             transition={{ duration: 0.6 }}
           >
-            <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
+            <span className="eyebrow mb-4">
               About Orange Door
             </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-display font-semibold text-foreground mb-6">
@@ -56,9 +30,8 @@ export function About() {
               or figure out which tools to use. That's our job—not yours.
             </p>
             <p className="text-muted-foreground text-lg mb-8 leading-relaxed">
-              Orange Door is your fully outsourced marketing department. We handle 
-              everything from strategy to execution to reporting. You simply 
-              watch your business grow while we do all the heavy lifting.
+              Orange Door is your fully outsourced marketing department, from
+              strategy to execution to reporting.
             </p>
 
             <div className="p-6 rounded-xl bg-primary/5 border border-primary/20">
@@ -72,32 +45,28 @@ export function About() {
             </div>
           </motion.div>
 
-          {/* Values Grid */}
+          {/* You / We split */}
           <motion.div
             initial={{ opacity: 0, x: 30 }}
             animate={isInView ? { opacity: 1, x: 0 } : {}}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-6"
+            className="grid gap-4"
           >
-            {values.map((value, index) => (
-              <motion.div
-                key={value.title}
-                initial={{ opacity: 0, y: 20 }}
-                animate={isInView ? { opacity: 1, y: 0 } : {}}
-                transition={{ duration: 0.5, delay: 0.3 + index * 0.1 }}
-                className="p-6 rounded-xl bg-card border border-border hover:border-primary/50 transition-colors"
-              >
-                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
-                  <value.icon className="text-primary" size={24} />
-                </div>
-                <h4 className="font-semibold text-foreground mb-2">
-                  {value.title}
-                </h4>
-                <p className="text-sm text-muted-foreground">
-                  {value.description}
-                </p>
-              </motion.div>
-            ))}
+            <div className="surface-card p-6 sm:p-8">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">You</p>
+              <ul className="space-y-3 text-foreground">
+                <li className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />Run your business</li>
+                <li className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />Read your monthly report</li>
+              </ul>
+            </div>
+            <div className="rounded-xl border-2 border-primary/40 bg-primary/5 p-6 sm:p-8">
+              <p className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: "hsl(var(--orange-text))" }}>We</p>
+              <ul className="space-y-3 text-foreground">
+                <li className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Strategy, execution and optimization</li>
+                <li className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />Reporting that shows exactly what we did</li>
+                <li className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />All six steps of the SYSTEM</li>
+              </ul>
+            </div>
           </motion.div>
         </div>
       </div>

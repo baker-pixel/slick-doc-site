@@ -1,3 +1,4 @@
+import { useSeo } from "@/hooks/useSeo";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { BackButton } from "@/components/BackButton";
@@ -57,6 +58,12 @@ const principles = [
 ];
 
 const AboutUs = () => {
+  useSeo({
+    title: "About Orange Door | East Tennessee Done-For-You Marketing",
+    description:
+      "Meet Orange Door: UT Haslam College of Business graduates running done-for-you digital marketing for East Tennessee small businesses.",
+    path: "/about",
+  });
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -73,7 +80,7 @@ const AboutUs = () => {
               animate={{ opacity: 1, y: 0 }}
               className="max-w-4xl mx-auto text-center"
             >
-              <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
+              <span className="eyebrow mb-4">
                 About Orange Door
               </span>
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-semibold text-foreground mb-6">

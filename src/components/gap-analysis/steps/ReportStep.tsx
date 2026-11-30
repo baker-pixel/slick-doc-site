@@ -291,7 +291,7 @@ export function ReportStep({ formData, submissionId, resumeToken }: ReportStepPr
             </li>
           </ul>
           <Link to="/schedule">
-            <Button className="w-full bg-primary hover:bg-orange-dark text-primary-foreground gap-2">
+            <Button className="w-full bg-cta hover:bg-cta-hover text-white gap-2">
               Schedule Your Strategy Call
               <ArrowRight size={16} />
             </Button>

@@ -384,7 +384,7 @@ export default function ScheduleCall() {
                   <Button
                     type="submit"
                     size="lg"
-                    className="w-full bg-primary hover:bg-orange-dark text-primary-foreground"
+                    className="w-full bg-cta hover:bg-cta-hover text-white"
                     disabled={isSubmitting}
                   >
                     {isSubmitting ? (

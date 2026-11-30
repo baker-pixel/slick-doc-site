@@ -80,15 +80,14 @@ export function Pricing() {
           transition={{ duration: 0.5 }}
           className="text-center mb-16"
         >
-          <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
+          <span className="eyebrow mb-4">
             100% Done-For-You
           </span>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-display font-semibold text-foreground mb-4">
+          <h2 className="section-title mb-4">
             One Monthly Fee. We Do Everything.
           </h2>
           <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
-            <span className="font-semibold text-foreground">Zero work on your end.</span>{" "}
-            Choose your level, and we handle strategy, execution, optimization, and reporting—completely hands-off for you.
+            Choose your level and we handle strategy, execution, optimization, and reporting.
           </p>
         </motion.div>
 
@@ -218,7 +217,7 @@ export function Pricing() {
                 className={cn(
                   "w-full",
                   tier.popular
-                    ? "bg-primary hover:bg-orange-dark text-primary-foreground"
+                    ? "bg-cta hover:bg-cta-hover text-white"
                     : "bg-secondary hover:bg-muted text-foreground"
                 )}
                 asChild

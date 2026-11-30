@@ -1,3 +1,4 @@
+import { useSeo } from "@/hooks/useSeo";
 import { motion } from "framer-motion";
 import { useInView } from "framer-motion";
 import { useRef, useState } from "react";
@@ -162,6 +163,12 @@ const systemSteps = [
 ];
 
 export default function System() {
+  useSeo({
+    title: "The 6-Step SYSTEM | Orange Door Marketing",
+    description:
+      "See how the Orange Door 6-Step SYSTEM covers search, conversion, nurture, closing, retention and reporting, all done for you.",
+    path: "/system",
+  });
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
   const [activeStep, setActiveStep] = useState(0);
@@ -184,7 +191,7 @@ export default function System() {
               transition={{ duration: 0.5 }}
               className="text-center max-w-4xl mx-auto"
             >
-              <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
+              <span className="eyebrow mb-4">
                 Our Proven Framework
               </span>
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-semibold text-foreground mb-6">

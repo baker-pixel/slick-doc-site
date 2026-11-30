@@ -245,7 +245,7 @@ export function GapAnalysisForm({ resumeToken, prefillEmail }: GapAnalysisFormPr
             <Button
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="bg-primary hover:bg-orange-dark text-primary-foreground gap-2 w-full sm:w-auto"
+              className="bg-cta hover:bg-cta-hover text-white gap-2 w-full sm:w-auto"
             >
               {isSubmitting ? (
                 <>
@@ -262,7 +262,7 @@ export function GapAnalysisForm({ resumeToken, prefillEmail }: GapAnalysisFormPr
           ) : (
             <Button
               onClick={nextStep}
-              className="bg-primary hover:bg-orange-dark text-primary-foreground gap-2 w-full sm:w-auto"
+              className="bg-cta hover:bg-cta-hover text-white gap-2 w-full sm:w-auto"
             >
               Next
               <ArrowRight size={16} />

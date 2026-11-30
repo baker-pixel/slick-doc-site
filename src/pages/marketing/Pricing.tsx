@@ -1,3 +1,4 @@
+import { useSeo } from "@/hooks/useSeo";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Check, ArrowRight, Zap, Star, Crown, Info, X } from "lucide-react";
@@ -147,6 +148,12 @@ const faqs = [
 ];
 
 export default function Pricing() {
+  useSeo({
+    title: "Pricing | Orange Door Marketing",
+    description:
+      "One monthly fee, three SYSTEM levels. Start with a free Gap Analysis to find the right fit for your business.",
+    path: "/pricing",
+  });
   const navigate = useNavigate();
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
 
@@ -185,7 +192,7 @@ export default function Pricing() {
                 </p>
               </div>
               <Link to="/quick-analysis" className="shrink-0">
-                <Button size="lg" className="bg-primary hover:bg-orange-dark text-primary-foreground">
+                <Button size="lg" className="bg-cta hover:bg-cta-hover text-white">
                   Take Gap Analysis
                   <ArrowRight className="ml-2" size={18} />
                 </Button>

@@ -296,7 +296,7 @@ export function Contact() {
                   <Button 
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full bg-primary hover:bg-orange-dark text-primary-foreground py-6 text-lg"
+                    className="w-full bg-cta hover:bg-cta-hover text-white py-6 text-lg"
                   >
                     {isSubmitting ? (
                       <>

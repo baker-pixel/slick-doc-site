@@ -28,7 +28,7 @@ export function PaymentThankYou() {
       <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
         <CheckCircle className="h-10 w-10 text-primary" />
       </div>
-      <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
+      <span className="eyebrow mb-4">
         Payment received
       </span>
       <h1 className="text-3xl sm:text-5xl font-display font-semibold text-foreground mb-4">Welcome to Orange Door</h1>
