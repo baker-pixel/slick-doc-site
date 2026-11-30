@@ -1,3 +1,4 @@
+import { useSeo } from "@/hooks/useSeo";
 import { useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -39,6 +40,12 @@ const initialTierFromParam = (value: string | null): TierId =>
   TIER_OPTIONS.some((t) => t.id === value) ? (value as TierId) : "foundation";
 
 export default function Signup() {
+  useSeo({
+    title: "Sign Up | Orange Door Marketing",
+    description:
+      "Choose your SYSTEM level and get started with Orange Door Marketing.",
+    path: "/signup",
+  });
   const [searchParams] = useSearchParams();
   const [formData, setFormData] = useState({
     firstName: "",

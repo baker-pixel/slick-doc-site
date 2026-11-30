@@ -1,3 +1,4 @@
+import { useSeo } from "@/hooks/useSeo";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Calendar, Clock, ArrowRight, CheckCircle, Phone } from "lucide-react";
@@ -50,6 +51,12 @@ const benefits = [
 ];
 
 export default function ScheduleCall() {
+  useSeo({
+    title: "Schedule a Strategy Call | Orange Door Marketing",
+    description:
+      "Book a free 30-minute strategy call with Orange Door to review your marketing and get actionable next steps.",
+    path: "/schedule",
+  });
   const [date, setDate] = useState<Date>();
   const [time, setTime] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);

@@ -1,3 +1,4 @@
+import { useSeo } from "@/hooks/useSeo";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Check, ArrowRight, Star, Target, Mail, RefreshCw, Users, FileText, LineChart, Phone } from "lucide-react";
@@ -60,6 +61,12 @@ const features = [
 ];
 
 export default function TierGrowth() {
+  useSeo({
+    title: "SYSTEM Growth | Orange Door Marketing",
+    description:
+      "The SYSTEM Growth level: landing pages, email and SMS automation, retargeting and monthly SEO, all done for you.",
+    path: "/pricing/growth",
+  });
   const [currentImage, setCurrentImage] = useState(0);
 
   useEffect(() => {

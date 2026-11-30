@@ -1,3 +1,4 @@
+import { useSeo } from "@/hooks/useSeo";
 import { describeError } from "@/lib/edge-error";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -36,6 +37,12 @@ const BUSINESS_TYPES = [
 ];
 
 const QuickAnalysis = () => {
+  useSeo({
+    title: "Free Gap Analysis | Orange Door Marketing",
+    description:
+      "Enter your website and get a free, plain-English score of what is working, what is not, and what to fix first.",
+    path: "/quick-analysis",
+  });
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [url, setUrl] = useState("");
@@ -248,7 +255,7 @@ const QuickAnalysis = () => {
                           className="pl-10 h-12 text-base"
                         />
                       </div>
-                      <Button type="submit" size="lg" className="w-full h-12">
+                      <Button type="submit" size="lg" className="w-full h-12 bg-cta hover:bg-cta-hover text-white">
                         <Zap className="mr-2 h-4 w-4" />
                         Analyze My Website
                         <ArrowRight className="ml-2 h-4 w-4" />
@@ -318,7 +325,7 @@ const QuickAnalysis = () => {
                               ))}
                             </SelectContent>
                           </Select>
-                          <Button type="submit" size="lg" className="w-full h-12">
+                          <Button type="submit" size="lg" className="w-full h-12 bg-cta hover:bg-cta-hover text-white">
                             Generate My Free Report
                             <ArrowRight className="ml-2 h-4 w-4" />
                           </Button>
@@ -388,7 +395,7 @@ const QuickAnalysis = () => {
                       Orange Door handles your entire marketing — SEO, content, social media, email campaigns, and monthly reports. You don&apos;t need to lift a finger.
                     </p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                      <Button size="lg" onClick={() => handleConvert("call")}>
+                      <Button size="lg" className="bg-cta hover:bg-cta-hover text-white" onClick={() => handleConvert("call")}>
                         <Calendar className="mr-2 h-4 w-4" />
                         Book a Free Strategy Call
                       </Button>
