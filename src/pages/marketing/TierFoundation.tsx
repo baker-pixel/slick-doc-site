@@ -1,3 +1,4 @@
+import { useSeo } from "@/hooks/useSeo";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Check, ArrowRight, Zap, Target, BarChart3, Star, MessageSquare, Search, FileText, Calendar } from "lucide-react";
@@ -59,6 +60,12 @@ const features = [
 ];
 
 export default function TierFoundation() {
+  useSeo({
+    title: "SYSTEM Foundation | Orange Door Marketing",
+    description:
+      "The SYSTEM Foundation level: we tune up your website, local visibility, SEO and analytics for one monthly fee.",
+    path: "/pricing/foundation",
+  });
   const [currentImage, setCurrentImage] = useState(0);
 
   useEffect(() => {

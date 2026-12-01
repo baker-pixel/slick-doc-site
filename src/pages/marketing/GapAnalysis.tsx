@@ -1,3 +1,4 @@
+import { useSeo } from "@/hooks/useSeo";
 import { useSearchParams, Link } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -8,6 +9,12 @@ import { Clock, FileText, Target, Zap, Globe, ArrowRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
 const GapAnalysis = () => {
+  useSeo({
+    title: "Full SYSTEM Gap Analysis | Orange Door Marketing",
+    description:
+      "Complete our intake form and get a personalized SYSTEM Gap Report across all six areas of your digital marketing.",
+    path: "/gap-analysis",
+  });
   const [searchParams] = useSearchParams();
   const resumeToken = searchParams.get("resume");
   const prefillEmail = searchParams.get("email");

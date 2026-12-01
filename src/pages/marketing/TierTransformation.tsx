@@ -1,3 +1,4 @@
+import { useSeo } from "@/hooks/useSeo";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Check, ArrowRight, Crown, Globe, Search, Magnet, GitBranch, Handshake, Heart, BarChart3 } from "lucide-react";
@@ -68,6 +69,12 @@ const transformationSteps = [
 ];
 
 export default function TierTransformation() {
+  useSeo({
+    title: "SYSTEM Transformation | Orange Door Marketing",
+    description:
+      "The SYSTEM Transformation level: a full website rebuild, advanced SEO, funnel buildout and complete analytics.",
+    path: "/pricing/transformation",
+  });
   const [currentImage, setCurrentImage] = useState(0);
 
   useEffect(() => {
