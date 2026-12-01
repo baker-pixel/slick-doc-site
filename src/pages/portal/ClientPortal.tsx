@@ -105,6 +105,10 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const intentionalSignOutRef = useRef(false);
+  // Id of the user whose portal data is already on screen. Supabase re-emits SIGNED_IN
+  // when the browser tab regains focus; without this, each one refetched and a transient
+  // failure bounced a signed-in user to the login page for a couple of seconds.
+  const loadedUserIdRef = useRef<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -227,6 +231,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
       setUser(session?.user ?? null);
 
       if (session?.user) {
+        if (loadedUserIdRef.current === session.user.id) return; // already loaded, nothing to redo
         setTimeout(() => {
           fetchPortalUser(session.user.id);
         }, 0);
@@ -239,6 +244,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
             description: "Please sign in again to continue.",
           });
         }
+        loadedUserIdRef.current = null;
         setLoading(false);
         setShouldRedirect(true);
       }
@@ -346,6 +352,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
 
       if (portalError || !portalUserData) {
         console.error("Portal user lookup failed:", portalError?.message || "No portal user found");
+        if (loadedUserIdRef.current) return; // background refetch blip: stay quiet, keep the page
         toast({
           title: "Portal Access Not Found",
           description: portalError?.code === "PGRST116"
@@ -353,11 +360,13 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
             : "We couldn't find your portal access. Please sign in using the invitation link from your email, or contact your account manager.",
           variant: "destructive",
         });
+        if (loadedUserIdRef.current) return; // already signed in and loaded: keep the page, don't bounce to login
         setShouldRedirect(true);
         setLoading(false);
         return;
       }
 
+      loadedUserIdRef.current = userId;
       setPortalUser(portalUserData);
 
       const { data: accountData, error: accountError } = await supabase
@@ -386,7 +395,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
         description: "We couldn't load your portal data. Please check your internet connection and try refreshing the page.",
         variant: "destructive",
       });
-      setShouldRedirect(true);
+      if (!loadedUserIdRef.current) setShouldRedirect(true);
     } finally {
       setLoading(false);
     }
