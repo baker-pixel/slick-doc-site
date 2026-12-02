@@ -5,19 +5,14 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { useGoogleAnalytics } from "@/hooks/use-google-analytics";
-import { useLiveAnalytics } from "@/hooks/use-live-analytics";
-import type { PluginTraffic } from "@/hooks/use-analytics-overview";
 import { fmtNum, pctChange } from "@/lib/analyticsInsights";
 import { ModernCard, StatCard } from "../PortalUI";
-import { PluginUpdateNotice } from "../PluginUpdateNotice";
 import type { PortalTab } from "../ClientPortalSidebar";
 
 type Ga = ReturnType<typeof useGoogleAnalytics>;
 
 interface Props {
   ga: Ga;
-  plugin: UseQueryResult<PluginTraffic | null>;
-  clientAccountId: string;
   days: number;
   onOpenTab?: (tab: PortalTab) => void;
 }
@@ -157,45 +152,7 @@ function GoogleReport({ ga, days }: { ga: Ga; days: number }) {
   );
 }
 
-// Temporary fallback until the client connects Google: our own WordPress-plugin visit counts.
-function PluginFallback({ plugin, clientAccountId, days, onOpenTab }: Omit<Props, "ga">) {
-  const { data: live } = useLiveAnalytics(clientAccountId);
-  const state = live?.traffic?.state;
-  const data = plugin.data;
-  return (
-    <div className="space-y-4">
-      {state === "needs_update" && live?.traffic?.state === "needs_update" && (
-        <PluginUpdateNotice currentVersion={live.traffic.plugin_version} forVisitorStats />
-      )}
-      <ModernCard className="p-6 space-y-4">
-        <div>
-          <h3 className="font-semibold text-foreground">Website visits (from your site plugin)</h3>
-          <p className="text-sm text-muted-foreground">Basic visit counts until Google Analytics is connected · last {days} days</p>
-        </div>
-        {state === "no_site" && (
-          <Notice icon={Plug} title="No website connected" action={onOpenTab && <Button size="sm" variant="outline" onClick={() => onOpenTab("seo")}>Connect your WordPress site</Button>}>
-            Connect Google Analytics above, or install the Orange Door plugin on your WordPress site to see visitor numbers.
-          </Notice>
-        )}
-        {state === "off" && <Notice icon={Plug} title="Visitor counting is turned off">Your team switched visitor counting off for this website.</Notice>}
-        {state === "waiting" && <Notice icon={Clock} title="Waiting for the first visit">Your plugin is counting. Numbers appear after the next visit to your site (logged-in WordPress admins aren't counted).</Notice>}
-        {(state === undefined || state === "active") && plugin.isLoading && <Skeleton className="h-48 w-full" />}
-        {plugin.isError && <p className="text-sm text-muted-foreground flex items-center gap-2"><AlertTriangle className="h-4 w-4" /> Website visit numbers are unavailable right now.</p>}
-        {state === "active" && data && (
-          <>
-            <div className="grid grid-cols-2 gap-4 max-w-md">
-              <StatCard label="Visits" value={fmtNum(data.current)} icon={Eye} trend={pctChange(data.current, data.previous)} trendLabel="vs previous period" />
-              <StatCard label="On your site now" value={fmtNum(live?.traffic?.state === "active" ? live.traffic.active_now : 0)} icon={Users} />
-            </div>
-            <TrendChart data={data.daily.map((d) => ({ name: dayLabel(d.day, days), Visits: d.visits }))} dataKey="Visits" days={days} />
-          </>
-        )}
-      </ModernCard>
-    </div>
-  );
-}
-
-export function WebsiteTab({ ga, plugin, clientAccountId, days, onOpenTab }: Props) {
+export function WebsiteTab({ ga, days }: Props) {
   if (ga.loading) return <Skeleton className="h-80 w-full rounded-2xl" />;
 
   if (ga.active) return <GoogleReport ga={ga} days={days} />;
@@ -211,9 +168,6 @@ export function WebsiteTab({ ga, plugin, clientAccountId, days, onOpenTab }: Pro
         <PropertyPicker ga={ga} />
       ) : (
         <ConnectCard ga={ga} reconnect={!!ga.status?.connected} />
-      )}
-      {ga.report?.state !== "no_property" && (
-        <PluginFallback plugin={plugin} clientAccountId={clientAccountId} days={days} onOpenTab={onOpenTab} />
       )}
     </div>
   );

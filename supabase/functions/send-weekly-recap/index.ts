@@ -3,17 +3,16 @@ import { Resend } from "https://esm.sh/resend@2.0.0";
 import { handleOptions, jsonResponse, errorResponse } from "../_shared/core/http.ts";
 import { checkAdminAuth, requirePipelineAuth } from "../_shared/core/auth.ts";
 import { logActivity } from "../_shared/core/activityLog.ts";
+import { fetchGaWindow } from "../_shared/google/analyticsData.ts";
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
 
-// Weekly cron (see migration 20260917170000): Monday 8am UTC, three hours
-// after snapshot_weekly_traffic() (migration 20261105100000, which writes
-// website_visits from the WordPress plugin's visitor data). Two jobs in one
+// Weekly cron (see migration 20260917170000): Monday 8am UTC. Two jobs in one
 // pass over active clients:
 //
-// 1. Persist real leads_generated + email_opens into the SAME
-//    client_analytics period row snapshot_weekly_traffic() just wrote (same
-//    trailing-7-day window, so both metrics land together) -- this runs
+// 1. Persist real leads_generated + email_opens, plus website_visits read from
+//    the client's Google Analytics (when connected; left untouched otherwise),
+//    into the client_analytics row for the trailing 7 days -- this runs
 //    for every active client regardless of the email toggle, because the
 //    Home tab's stat cards read this table directly and shouldn't go stale
 //    just because someone opted out of the email.
@@ -79,8 +78,7 @@ Deno.serve(async (req) => {
 
     const portalUrl = "https://client.orangedoormarketing.com";
 
-    // Same trailing-7-day window as snapshot_weekly_traffic() (yesterday back 6
-    // days), so this upsert lands on the exact same period row.
+    // Trailing 7 days: yesterday back 6 days.
     const periodEnd = new Date();
     periodEnd.setUTCDate(periodEnd.getUTCDate() - 1);
     const periodStart = new Date(periodEnd);
@@ -111,6 +109,10 @@ Deno.serve(async (req) => {
         const emailOpens = Number(metricsRes.data?.email_opens ?? 0);
         const existingMetrics: Record<string, number> = (existingRes.data?.metrics as Record<string, number> | undefined) ?? {};
         const mergedMetrics: Record<string, number> = { ...existingMetrics, leads_generated: leadsGenerated, email_opens: emailOpens };
+        // Website visits come from Google Analytics. No connection (or Google down) = unknown,
+        // so the email and card show nothing rather than a made-up zero.
+        const ga = await fetchGaWindow(supabase, client.id, periodStartStr, periodEndStr);
+        if (ga) mergedMetrics.website_visits = ga.visits;
 
         if (existingRes.data) {
           await supabase.from("client_analytics").update({ metrics: mergedMetrics }).eq("id", existingRes.data.id);

@@ -3,48 +3,11 @@ import { handleOptions, jsonResponse, errorResponse } from "../_shared/core/http
 import { checkClientOrAdminAuth } from "../_shared/core/auth.ts";
 import { SCOPES, redirectUri, safeReturnOrigin, signState, tokenRequest } from "../_shared/google/oauth.ts";
 import { decryptToken, encryptToken } from "../_shared/google/tokenCrypto.ts";
+import { fetchGaWindow, getAccessToken, google, NeedsReconnect } from "../_shared/google/analyticsData.ts";
 
 // Portal-facing API for the client's Google Analytics connection. One endpoint, several actions:
-//   status | start | properties | select_property | report | disconnect
+//   status | start | properties | select_property | report | window | disconnect
 // Tokens never leave this function; the browser only ever sees status + report numbers.
-
-class NeedsReconnect extends Error {}
-
-async function getAccessToken(supabase: SupabaseClient, conn: any): Promise<string> {
-  if (conn.access_token_enc && conn.expires_at && new Date(conn.expires_at).getTime() - Date.now() > 60_000) {
-    return await decryptToken(conn.access_token_enc);
-  }
-  const refresh = await decryptToken(conn.refresh_token_enc);
-  const r = await tokenRequest({ grant_type: "refresh_token", refresh_token: refresh });
-  if (!r.ok) {
-    // invalid_grant = revoked/expired (Testing-mode tokens last 7 days) -> ask the client to reconnect.
-    if (r.body?.error === "invalid_grant") {
-      await supabase.from("google_analytics_connections").update({ status: "needs_reconnect", updated_at: new Date().toISOString() }).eq("id", conn.id);
-      throw new NeedsReconnect();
-    }
-    throw new Error(`Google token refresh failed (${r.status})`);
-  }
-  await supabase.from("google_analytics_connections").update({
-    access_token_enc: await encryptToken(r.body.access_token),
-    expires_at: new Date(Date.now() + (Number(r.body.expires_in) || 3600) * 1000).toISOString(),
-    updated_at: new Date().toISOString(),
-  }).eq("id", conn.id);
-  return r.body.access_token;
-}
-
-async function google(token: string, url: string, body?: unknown) {
-  const r = await fetch(url, {
-    method: body ? "POST" : "GET",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    console.error("google api error:", url, r.status, JSON.stringify(j?.error ?? j).slice(0, 300));
-    throw new Error(r.status === 403 ? "Google denied access to this property. Check the account's permissions." : `Google API error (${r.status})`);
-  }
-  return j;
-}
 
 const listProperties = async (token: string) => {
   const j = await google(token, "https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=200");
@@ -100,6 +63,17 @@ Deno.serve(async (req) => {
     // Everything below needs a live connection.
     if (!conn) return jsonResponse({ state: "not_connected" });
     if (conn.status === "needs_reconnect") return jsonResponse({ state: "needs_reconnect" });
+
+    // Traffic for an arbitrary date range (a cycle window in the portal): { state, window | null }.
+    if (action === "window") {
+      if (!conn.property_id) return jsonResponse({ state: "no_property" });
+      const start = String(args.start_date ?? "");
+      const end = String(args.end_date ?? "");
+      const span = (Date.parse(end) - Date.parse(start)) / 86_400_000;
+      if (!(span >= 0 && span <= 120)) return errorResponse("Invalid date range", 400);
+      const w = await fetchGaWindow(supabase, client_account_id, start, end);
+      return jsonResponse(w ? { state: "active", window: w } : { state: "unavailable" });
+    }
 
     try {
       const token = await getAccessToken(supabase, conn);

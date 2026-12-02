@@ -25,6 +25,28 @@ export interface CycleMetrics {
 // The RPCs and post_metrics aren't in the generated types yet.
 const loose = supabase as any;
 
+const NO_WEBSITE_DATA = (windowDays: number): CycleWindowMetrics["website"] =>
+  ({ visits: 0, pageviews: 0, days_with_data: 0, window_days: windowDays, top_referrers: [] });
+const utcDay = (t: string | number) => new Date(t).toISOString().slice(0, 10);
+
+/** Google's numbers for one cycle window; "no data" when Google isn't connected or can't be reached. */
+async function googleWebsite(clientAccountId: string, w: CycleWindowMetrics): Promise<CycleWindowMetrics["website"]> {
+  const none = NO_WEBSITE_DATA(w.window.days);
+  try {
+    const { data, error } = await supabase.functions.invoke("google-analytics-connect", {
+      body: {
+        action: "window",
+        client_account_id: clientAccountId,
+        start_date: utcDay(w.window.start),
+        end_date: utcDay(Date.parse(w.window.end) - 86_400_000), // window end is exclusive
+      },
+    });
+    return !error && data?.state === "active" ? (data.window as CycleWindowMetrics["website"]) : none;
+  } catch {
+    return none;
+  }
+}
+
 /** One cycle's numbers next to the previous cycle's (cycle_metrics SQL function). */
 export function useCycleMetrics(clientAccountId: string, cycleId: string | undefined) {
   return useQuery({
@@ -34,7 +56,12 @@ export function useCycleMetrics(clientAccountId: string, cycleId: string | undef
     queryFn: async (): Promise<CycleMetrics | null> => {
       const { data, error } = await loose.rpc("cycle_metrics", { p_client_account_id: clientAccountId, p_cycle_id: cycleId });
       if (error) throw error;
-      return data as CycleMetrics | null;
+      const m = data as CycleMetrics | null;
+      if (!m) return m;
+      // Website traffic comes from Google Analytics (the SQL function only knows our retired plugin counts).
+      m.current.website = await googleWebsite(clientAccountId, m.current);
+      if (m.previous) m.previous.metrics.website = await googleWebsite(clientAccountId, m.previous.metrics);
+      return m;
     },
   });
 }

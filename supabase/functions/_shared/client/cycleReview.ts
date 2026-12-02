@@ -8,6 +8,7 @@
 //   cycle_review          off (default) | shadow | live
 //   cycle_review_clients  comma-separated client ids; empty = every client
 import { callAIJson, MODELS } from "../ai/ai.ts";
+import { fetchGaWindow } from "../google/analyticsData.ts";
 
 export type ReviewMode = "off" | "shadow" | "live";
 export type Scope = "social" | "prospect";
@@ -66,6 +67,26 @@ export function sampleOk(d: CycleMetricsData, m: Metric): boolean {
   if (cur === null || prev === null) return false;
   if (m === "seo_score") return true; // a score, not a count of events
   return d.current.window.days >= MIN_DAYS && p.window.days >= MIN_DAYS && cur + prev >= MIN_EVENTS;
+}
+
+const utcDay = (t: string | number) => new Date(t).toISOString().slice(0, 10);
+
+/**
+ * cycle_metrics counts website visits from our old plugin tables, which are no longer written.
+ * Google Analytics is the source now: replace each window's `website` with Google's numbers when
+ * the client has Google connected, and mark it as having no data when they don't (so the review
+ * treats visits as unknown instead of zero).
+ */
+export async function overlayGoogleTraffic(supabase: any, clientId: string, data: CycleMetricsData) {
+  const windows: any[] = [data.current, ...(data.previous ? [data.previous.metrics] : [])];
+  for (const w of windows) {
+    const win = w?.window as { start?: string; end?: string } | undefined;
+    if (!win?.start || !win?.end) continue;
+    // The window's end is exclusive; Google wants inclusive days.
+    const end = utcDay(Date.parse(win.end) - 86_400_000);
+    const ga = await fetchGaWindow(supabase, clientId, utcDay(win.start), end);
+    w.website = ga ?? { visits: 0, pageviews: 0, days_with_data: 0, window_days: w.website?.window_days ?? 0, top_referrers: [] };
+  }
 }
 
 /** Each metric per day of its window, so the model compares rates instead of totals from unequal cycles. */
@@ -194,6 +215,7 @@ export async function runCycleReview(
   if (error) throw new Error(`cycle_metrics failed: ${error.message}`);
   if (!metrics) return null;
   const data = metrics as CycleMetricsData;
+  await overlayGoogleTraffic(supabase, clientId, data);
 
   const prior: Bet[] = Array.isArray(closed.plan?.review?.bets) ? closed.plan.review.bets : [];
   const { data: goals } = await supabase.from("client_goals")
