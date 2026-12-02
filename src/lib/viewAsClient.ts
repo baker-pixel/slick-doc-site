@@ -31,7 +31,7 @@ const READ_ONLY_RPCS = new Set([
 ]);
 
 /** Edge functions the portal calls that only read. */
-const READ_ONLY_FUNCTIONS = new Set(["get-live-analytics"]);
+const READ_ONLY_FUNCTIONS = new Set<string>([]);
 
 /** Storage endpoints that use POST but only read (signed URLs, listings, metadata). */
 const READ_ONLY_STORAGE_PREFIXES = [

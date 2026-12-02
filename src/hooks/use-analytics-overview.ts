@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-// post_metrics and site_traffic_daily aren't in the generated Supabase types yet.
+// post_metrics isn't in the generated Supabase types yet.
 const loose = supabase as any;
 
 export interface OutreachOverview {
@@ -61,46 +61,6 @@ export function useSocialSummary(clientAccountId: string, days: number) {
         if (r.engagements != null || r.views != null) out.reported = true;
       }
       return out;
-    },
-  });
-}
-
-export interface PluginTraffic {
-  daily: { day: string; visits: number }[];
-  current: number;
-  previous: number;
-}
-
-/** Fallback website traffic from our WordPress plugin (site_traffic_daily), used until Google is connected. */
-export function usePluginTraffic(clientAccountId: string, days: number, enabled: boolean) {
-  return useQuery({
-    enabled,
-    queryKey: ["analytics-plugin-traffic", clientAccountId, days],
-    staleTime: 60_000,
-    queryFn: async (): Promise<PluginTraffic | null> => {
-      const { data: site, error: siteErr } = await supabase.from("connected_sites").select("id").eq("client_id", clientAccountId).maybeSingle();
-      if (siteErr) throw siteErr;
-      if (!site) return null;
-      const iso = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
-      const { data, error } = await loose
-        .from("site_traffic_daily")
-        .select("day, visits")
-        .eq("site_id", site.id)
-        .gte("day", iso(days * 2 - 1))
-        .order("day");
-      if (error) throw error;
-      const start = iso(days - 1);
-      const rows = (data ?? []) as { day: string; visits: number }[];
-      const map = new Map(rows.map((r) => [r.day, r.visits]));
-      const daily = Array.from({ length: days }, (_, i) => {
-        const day = iso(days - 1 - i);
-        return { day, visits: map.get(day) ?? 0 };
-      });
-      return {
-        daily,
-        current: rows.filter((r) => r.day >= start).reduce((a, r) => a + r.visits, 0),
-        previous: rows.filter((r) => r.day < start).reduce((a, r) => a + r.visits, 0),
-      };
     },
   });
 }

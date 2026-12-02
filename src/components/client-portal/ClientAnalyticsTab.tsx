@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
 import { useGoogleAnalytics } from "@/hooks/use-google-analytics";
-import { useOutreachOverview, usePluginTraffic, useSocialSummary } from "@/hooks/use-analytics-overview";
+import { useOutreachOverview, useSocialSummary } from "@/hooks/use-analytics-overview";
 import { useSnapshots } from "@/hooks/use-analytics-snapshots";
 import { buildInsights, fmtNum, pctChange } from "@/lib/analyticsInsights";
 import { generatePerformancePdf } from "@/lib/analyticsPdf";
@@ -27,30 +27,23 @@ interface ClientAnalyticsTabProps {
 }
 
 /**
- * One date range drives everything. Website traffic comes from Google Analytics when connected
- * (our WordPress plugin's counts are a temporary fallback); leads/opens/clicks come from a single SQL
+ * One date range drives everything. Website traffic comes from Google Analytics (when connected);
+ * leads/opens/clicks come from a single SQL
  * function that matches Home and Lead Outreach (human opens only); social from post_metrics.
  */
 export default function ClientAnalyticsTab({ clientAccountId, businessName, onOpenTab }: ClientAnalyticsTabProps) {
   const [days, setDays] = useState<Range>(28);
 
   const ga = useGoogleAnalytics(clientAccountId, days);
-  const plugin = usePluginTraffic(clientAccountId, days, !ga.loading && !ga.active);
   const outreach = useOutreachOverview(clientAccountId, days);
   const social = useSocialSummary(clientAccountId, days);
   const snapshots = useSnapshots(clientAccountId);
 
-  // Website visitors: Google first, plugin second, otherwise unavailable.
+  // Website visitors come from Google Analytics only; unavailable until the client connects it.
   const web = useMemo(() => {
-    if (ga.active) {
-      return { source: "Google Analytics", current: ga.active.current.users, previous: ga.active.previous.users, spark: ga.active.daily.map((d) => d.users) };
-    }
-    const p = plugin.data;
-    if (p && (p.current > 0 || p.previous > 0)) {
-      return { source: "Site plugin", current: p.current, previous: p.previous, spark: p.daily.map((d) => d.visits) };
-    }
-    return null;
-  }, [ga.active, plugin.data]);
+    if (!ga.active) return null;
+    return { source: "Google Analytics", current: ga.active.current.users, previous: ga.active.previous.users, spark: ga.active.daily.map((d) => d.users) };
+  }, [ga.active]);
 
   const o = outreach.data;
   const s = social.data;
@@ -93,7 +86,7 @@ export default function ClientAnalyticsTab({ clientAccountId, businessName, onOp
     }
   };
 
-  const webLoading = ga.loading || (!ga.active && plugin.isLoading);
+  const webLoading = ga.loading;
   const spark = (k: "leads" | "opens") => o?.daily.map((d) => d[k]);
 
   return (
@@ -159,7 +152,7 @@ export default function ClientAnalyticsTab({ clientAccountId, businessName, onOp
           <TabsTrigger value="reports">Reports</TabsTrigger>
         </TabsList>
         <TabsContent value="website">
-          <WebsiteTab ga={ga} plugin={plugin} clientAccountId={clientAccountId} days={days} onOpenTab={onOpenTab} />
+          <WebsiteTab ga={ga} days={days} />
         </TabsContent>
         <TabsContent value="outreach">
           <OutreachTab data={o} loading={outreach.isLoading} failed={outreach.isError} days={days} onOpenTab={onOpenTab} />

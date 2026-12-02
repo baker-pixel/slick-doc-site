@@ -129,7 +129,7 @@ function Channels({ m }: { m: CycleMetrics }) {
         stats={[{ label: "Page views", value: fmtNum(w.pageviews) }]}
         chips={w.top_referrers.map((r) => ({ label: r.host, value: fmtNum(r.views) }))}
         chipsTitle="Where visits came from"
-        footnote={w.days_with_data < w.window_days ? "Visit counting began partway through, so only the days with data are used." : undefined}
+        footnote={w.days_with_data < w.window_days ? "Only days with recorded visits are counted." : undefined}
       />
     </div>
   );

@@ -14,8 +14,6 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { useAdminAuth } from "@/contexts/AdminAuthContext";
 import { getEdgeErrorMessage, friendlyEdgeMessage } from "@/lib/edge-error";
-import { PluginUpdateNotice } from "@/components/client-portal/PluginUpdateNotice";
-import { pluginNeedsUpdate } from "@/lib/pluginVersion";
 
 interface ClientAccount {
   id: string;
@@ -81,20 +79,6 @@ export function ClientAnalyticsAdminPanel({ clientId }: { clientId?: string } = 
   const [syncingEngagement, setSyncingEngagement] = useState(false);
 
   // Website visits come from the client's WordPress plugin (see snapshot_weekly_traffic).
-  const { data: trafficSite } = useQuery({
-    queryKey: ['admin-traffic-site', clientId],
-    enabled: !!clientId,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('connected_sites')
-        .select('id, status, plugin_version, tracking_enabled')
-        .eq('client_id', clientId as string)
-        .maybeSingle();
-      if (error) throw error;
-      return data as { id: string; status: string; plugin_version: string | null; tracking_enabled: boolean } | null;
-    },
-  });
-
   // Pulls real leads/opens/clicks for the selected client+period from
   // prospects (created_at/opened_at/clicked_at) instead of relying on
   // whatever an admin guesses -- see admin/index.ts::get_client_engagement_stats.
@@ -405,18 +389,10 @@ export function ClientAnalyticsAdminPanel({ clientId }: { clientId?: string } = 
         <Card>
           <CardContent className="p-4 space-y-2">
             <p className="text-sm font-medium">Website visits: {selectedClient?.business_name ?? "this client"}</p>
-            {!trafficSite || trafficSite.status === 'disconnected' || trafficSite.status === 'pending' ? (
-              <p className="text-xs text-muted-foreground">
-                No WordPress plugin connected, so there is no automatic visit count for this client. Connect their site under SEO, or enter visits by hand below.
-              </p>
-            ) : pluginNeedsUpdate(trafficSite.plugin_version) ? (
-              <PluginUpdateNotice audience="admin" currentVersion={trafficSite.plugin_version} />
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Counted by the client's WordPress plugin (v{trafficSite.plugin_version}){trafficSite.tracking_enabled ? '' : ', currently switched off'}.
-                The weekly total is saved to this table every Monday at 05:00 UTC.
-              </p>
-            )}
+            <p className="text-xs text-muted-foreground">
+              Read from the client's Google Analytics when they have connected it (portal → Analytics → Website). The weekly total is saved to this table every Monday at 08:00 UTC.
+              With no Google connection there is no automatic count, so enter visits by hand below.
+            </p>
           </CardContent>
         </Card>
       )}
