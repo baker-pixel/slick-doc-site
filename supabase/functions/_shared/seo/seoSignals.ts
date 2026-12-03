@@ -4,6 +4,7 @@
 
 import { walkSitemaps } from "./crawler/sitemaps.ts";
 import { pageTypeOf } from "./crawler/urlRules.ts";
+import { parseArticleSignals } from "./articleSignals.ts";
 
 const UA = "OrangeDoorSEOBot/1.0 (+https://orangedoormarketing.com/bot)";
 
@@ -58,6 +59,12 @@ export interface PageSignals {
   h1_text?: string;
   /** Page body text without nav/header/footer/forms (prefers <main>/<article>) -- what the page is actually about. */
   content_sample?: string;
+  /** Freshness and authorship (articleSignals.ts). Undefined on rows crawled before these existed, so checks skip them. */
+  date_modified?: string | null;
+  date_published?: string | null;
+  has_author?: boolean;
+  /** A tag manager is present, so JSON-LD may be injected where a plain fetch cannot see it. */
+  may_inject_schema_via_js?: boolean;
   /** Set when the page came from a full crawl: its type from the URL, and whether the sitemap lists it. */
   page_type?: string;
   in_sitemap?: boolean;
@@ -69,6 +76,7 @@ export interface PageSpeed {
   lcp_ms: number | null;
   cls: number | null;
   tbt_ms: number | null;
+  inp_ms?: number | null;
 }
 
 // ── Discovery ────────────────────────────────────────────────────────────
@@ -244,6 +252,8 @@ export async function getPageSpeed(url: string): Promise<PageSpeed | null> {
       lcp_ms: a["largest-contentful-paint"]?.numericValue ?? null,
       cls: a["cumulative-layout-shift"]?.numericValue ?? null,
       tbt_ms: a["total-blocking-time"]?.numericValue ?? null,
+      // INP is a field metric (real Chrome users), so it is only present for sites with enough traffic.
+      inp_ms: md?.loadingExperience?.metrics?.INTERACTION_TO_NEXT_PAINT?.percentile ?? null,
     };
   } catch {
     return null;
@@ -440,9 +450,11 @@ export function parseOnPage(html: string, url: string) {
   const has_entity_schema = [...ldTypes].some((t) => t.includes("localbusiness") || t.includes("organization") || t.includes("professionalservice"));
   const has_faq_schema = [...ldTypes].some((t) => t.includes("faqpage"));
   const crawl = parseCrawlHealth(html, url);
+  const article = parseArticleSignals(html);
   const h1_text = toText(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? "").slice(0, 200);
   return {
     ...crawl,
+    ...article,
     h1_text,
     content_sample: contentSample(html),
     title, meta_description, h1_count, word_count,

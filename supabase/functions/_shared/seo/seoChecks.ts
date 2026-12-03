@@ -36,7 +36,9 @@ export function mk(check: CheckDef, page: string, plain: string, technical: stri
 // signal that produced it (evidence) -- nothing is invented.
 const IMPORTANT_TYPES = new Set(["home", "service", "product", "about", "contact", "location", "pricing", "faq"]);
 
-export function runChecks(s: PageSignals): Array<Omit<Finding, "id" | "status">> {
+const STALE_AFTER_DAYS = 365;
+
+export function runChecks(s: PageSignals, now = Date.now()): Array<Omit<Finding, "id" | "status">> {
   const out: Array<Omit<Finding, "id" | "status">> = [];
   const p = s.url;
 
@@ -79,8 +81,11 @@ export function runChecks(s: PageSignals): Array<Omit<Finding, "id" | "status">>
   if (!s.has_canonical) out.push(mk(CHECKS.missing_canonical, p, "No canonical tag, which can cause duplicate-content confusion.", "No rel=canonical link.", { has_canonical: false }, { type: "wp_canonical", payload: { value: s.url }, expected_baseline: null }));
   // Checks the actual @type, not just "any JSON-LD present" -- a page with
   // only e.g. BreadcrumbList schema still needs real entity markup.
-  if (!s.has_entity_schema) out.push(mk(CHECKS.missing_schema, p, "Missing structured data that helps Google -- and AI answer engines like ChatGPT and Claude -- understand who you are.", "No Organization/LocalBusiness JSON-LD detected.", { has_entity_schema: false }, { type: "wp_schema_jsonld", payload: {}, expected_baseline: null }));
-  if (!s.has_faq_schema && s.qa_pairs.length >= 2) out.push(mk(CHECKS.missing_faq_schema, p, "This page already answers real questions in its headings, but that's not marked up as FAQPage schema -- the exact format answer engines like ChatGPT and Perplexity look for to quote you directly.", `${s.qa_pairs.length} question-style heading(s) with answer text found, no FAQPage schema.`, { qa_count: s.qa_pairs.length }, { type: "wp_faq_jsonld", payload: {}, expected_baseline: null }));
+  // A plain (non-rendered) fetch cannot see JSON-LD that a tag manager injects, and the schema fix is
+  // applied to the live site, so "missing" here could mean adding a duplicate. Say nothing rather than guess.
+  const schemaUnverifiable = s.fetched_via === "plain" && s.may_inject_schema_via_js === true;
+  if (!s.has_entity_schema && !schemaUnverifiable) out.push(mk(CHECKS.missing_schema, p, "Missing structured data that helps Google -- and AI answer engines like ChatGPT and Claude -- understand who you are.", "No Organization/LocalBusiness JSON-LD detected.", { has_entity_schema: false }, { type: "wp_schema_jsonld", payload: {}, expected_baseline: null }));
+  if (!s.has_faq_schema && !schemaUnverifiable && s.qa_pairs.length >= 2) out.push(mk(CHECKS.missing_faq_schema, p, "This page already answers real questions in its headings, but that's not marked up as FAQPage schema -- the exact format answer engines like ChatGPT and Perplexity look for to quote you directly.", `${s.qa_pairs.length} question-style heading(s) with answer text found, no FAQPage schema.`, { qa_count: s.qa_pairs.length }, { type: "wp_faq_jsonld", payload: {}, expected_baseline: null }));
   if (s.noindex) out.push(mk(CHECKS.noindex_page, p, "This page tells Google not to list it. It will not appear in search results at all, whatever else is fixed.", `noindex found in ${/noindex/i.test(s.x_robots_tag ?? "") ? "the X-Robots-Tag header" : "a robots meta tag"}.`, { noindex: true, x_robots_tag: s.x_robots_tag ?? "" }));
 
   if (s.canonical_href) {
@@ -111,6 +116,19 @@ export function runChecks(s: PageSignals): Array<Omit<Finding, "id" | "status">>
     if (s.images_missing_alt > 0) out.push(mk(CHECKS.images_missing_alt, p, `${s.images_missing_alt} image(s) have no alt text, so search engines can't read them.`, `${s.images_missing_alt}/${s.image_count} images missing alt.`, { images_missing_alt: s.images_missing_alt, image_count: s.image_count }, { type: "wp_image_alt", payload: {}, expected_baseline: null }));
 
     if (s.word_count < 300) out.push(mk(CHECKS.thin_content, p, "This page has little text, which search engines may see as thin.", `~${s.word_count} words (aim 500+).`, { word_count: s.word_count }));
+
+    // Article pages only (crawl page type "blog"), and only on rows that carry the new signals.
+    // Dated, attributed, regularly refreshed content is what AI answer engines and Google both favour.
+    if (s.page_type === "blog" && s.has_author !== undefined) {
+      const newest = s.date_modified ?? s.date_published ?? null;
+      if (!newest) {
+        out.push(mk(CHECKS.missing_date, p, "This article doesn't show when it was written or updated, so readers, Google and AI tools can't tell if it's current.", "No dateModified/datePublished in JSON-LD, meta tags or a <time> element.", { date: null }));
+      } else {
+        const ageDays = Math.floor((now - Date.parse(newest)) / 86_400_000);
+        if (ageDays > STALE_AFTER_DAYS) out.push(mk(CHECKS.stale_content, p, `This article was last updated about ${Math.round(ageDays / 30)} months ago. Out-of-date articles lose rankings and are less likely to be quoted by AI tools.`, `Newest date found: ${newest.slice(0, 10)} (${ageDays} days old, refresh after ${STALE_AFTER_DAYS}).`, { date: newest, age_days: ageDays }));
+      }
+      if (!s.has_author) out.push(mk(CHECKS.missing_author, p, "This article has no named author. A real person's name and credentials make it more trustworthy to readers, Google and AI tools.", "No author in JSON-LD, meta author, rel=author or a byline element.", { has_author: false }));
+    }
   }
 
   // Performance findings only where PageSpeed actually ran (sampled pages).
@@ -120,6 +138,7 @@ export function runChecks(s: PageSignals): Array<Omit<Finding, "id" | "status">>
   if (ps) {
     if (ps.mobile_score < 50) out.push(mk(CHECKS.perf_poor, p, "This page is slow on mobile, which hurts rankings and visitors.", `Mobile performance ${ps.mobile_score}/100.`, { mobile_score: ps.mobile_score }));
     if (ps.lcp_ms !== null && ps.lcp_ms > 4000) out.push(mk(CHECKS.perf_lcp, p, "The main content takes too long to appear.", `LCP ${(ps.lcp_ms / 1000).toFixed(1)}s (target <2.5s).`, { lcp_ms: ps.lcp_ms }));
+    if (ps.inp_ms != null && ps.inp_ms > 500) out.push(mk(CHECKS.perf_inp, p, "The page is slow to react when visitors tap or click.", `INP ${Math.round(ps.inp_ms)}ms (target <200ms, poor above 500ms).`, { inp_ms: ps.inp_ms }));
     if (ps.cls !== null && ps.cls > 0.25) out.push(mk(CHECKS.perf_cls, p, "The page jumps around as it loads.", `CLS ${ps.cls.toFixed(3)} (target <0.1).`, { cls: ps.cls }));
   }
   return out;
