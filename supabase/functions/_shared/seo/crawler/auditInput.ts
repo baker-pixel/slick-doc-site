@@ -45,6 +45,10 @@ export function toPageSignals(r: AuditPageRow): PageSignals {
     probe_status: r.http_status, final_url: url, redirect_hops: num(g.redirect_hops), redirect_loop: false,
     x_robots_tag: str(g.x_robots_tag), noindex: bool(g.noindex), canonical_href: typeof g.canonical_href === "string" ? g.canonical_href : null,
     mixed_content_count: num(g.mixed_content_count), h1_text: str(g.h1_text),
+    date_modified: typeof g.date_modified === "string" ? g.date_modified : null,
+    date_published: typeof g.date_published === "string" ? g.date_published : null,
+    has_author: "has_author" in g ? bool(g.has_author) : undefined,
+    may_inject_schema_via_js: bool(g.may_inject_schema_via_js),
     page_type: r.page_type, in_sitemap: r.source === "sitemap",
   };
 }

@@ -10,7 +10,9 @@
 // v3: crawl-health checks (status, noindex, canonical, redirects, mixed content,
 // sitemap, HTTPS, host variants, broken links, duplicate titles/meta). Site-wide
 // checks (scope: "site") deduct once from their category instead of per page.
-export const RUBRIC_VERSION = "seo-rubric.v3";
+// v4: freshness (stale_content, missing_date), authorship (missing_author) on blog/article pages,
+// and INP (perf_inp, field data only). Content scores on sites with blogs can move; compare within a version.
+export const RUBRIC_VERSION = "seo-rubric.v4";
 
 export type SeoCategory = "technical" | "on_page" | "performance" | "content" | "off_page";
 export type Severity = "critical" | "warning" | "good";
@@ -50,6 +52,10 @@ export const CHECKS: Record<string, CheckDef> = {
   perf_poor:            { id: "perf_poor", category: "performance", title: "Poor page performance", severity: "critical", impact: 5, effort: 4, wp_applyable: false },
   perf_lcp:             { id: "perf_lcp", category: "performance", title: "Slow largest contentful paint (LCP)", severity: "critical", impact: 4, effort: 4, wp_applyable: false },
   perf_cls:             { id: "perf_cls", category: "performance", title: "High layout shift (CLS)", severity: "warning", impact: 3, effort: 3, wp_applyable: false },
+  perf_inp:             { id: "perf_inp", category: "performance", title: "Slow response to taps and clicks (INP)", severity: "warning", impact: 3, effort: 4, wp_applyable: false },
+  stale_content:        { id: "stale_content", category: "content", title: "Article not updated in over a year", severity: "warning", impact: 3, effort: 3, wp_applyable: false },
+  missing_date:         { id: "missing_date", category: "content", title: "Article shows no publish or update date", severity: "warning", impact: 2, effort: 1, wp_applyable: false },
+  missing_author:       { id: "missing_author", category: "content", title: "Article has no named author", severity: "warning", impact: 2, effort: 2, wp_applyable: false },
   perf_not_measured:    { id: "perf_not_measured", category: "performance", title: "Performance not measured", severity: "warning", impact: 1, effort: 1, wp_applyable: false },
   // ── Crawl health (v3). Deterministic; fixes are manual, so none are wp_applyable. ──
   page_error:           { id: "page_error", category: "technical", title: "Page returns an error", severity: "critical", impact: 5, effort: 3, wp_applyable: false },
