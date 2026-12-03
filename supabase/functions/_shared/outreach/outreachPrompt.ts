@@ -10,6 +10,7 @@
 // Never-say list (which the social engine already honours) never reached it.
 
 import { playbook } from "../playbooks/index.ts";
+import { AI_TELLS } from "../copy/aiTells.ts";
 
 // Role / shared inboxes: the local part is not a person's name.
 const NON_NAME_LOCAL_PARTS = new Set([
@@ -160,13 +161,9 @@ const BANNED: { re: RegExp; label: string }[] = [
   { re: /\bmany\s+of\s+our\s+(?:clients|customers)\b/i, label: "unverified social proof" },
   { re: /\bdone[- ]for[- ]you\b/i, label: "'done-for-you' claim" },
   { re: /\bno\s+pitch\b/i, label: "'no pitch'" },
-  // AI tells (marketingskills `emails` skill): readers learn to spot these and stop reading.
-  { re: /\b(?:it|this|that)(?:'s|\s+is)\s+not\s+[^.?!]{1,60}[,;]\s*(?:it|this|that)(?:'s|\s+is)\b/i, label: "contrast reveal ('it's not X, it's Y')" },
-  { re: /\bnot\s+because\b[^.?!]{1,80}[.]\s*because\b/i, label: "contrast reveal ('not because X. Because Y')" },
-  { re: /\bno\s+[a-z-]+(?:\s+[a-z-]+)?,\s+no\s+[a-z-]+/i, label: "negation list ('no X, no Y')" },
-  { re: /\bthe\s+(?:result|catch|kicker|secret|truth|reality)\?/i, label: "self-answered question" },
-  { re: /\bthe\s+(?:best\s+part|result|catch|kicker)\s*:/i, label: "colon reveal" },
-  { re: /\b(?:say\s+goodbye\s+to|here'?s\s+the\s+thing|next\s+level|great\s+news)\b/i, label: "stock phrase" },
+  // AI tells shared with social (copy/aiTells.ts), then the email-only ones.
+  ...AI_TELLS,
+  { re: /\bgreat\s+news\b/i, label: "stock phrase" },
   { re: /\bjust\s+(?:checking\s+in|following\s+up|touching\s+base|circling\s+back)\b/i, label: "stock opener ('just checking in')" },
   { re: /\b(?:feel\s+free\s+to\s+(?:reach|contact|ask)|don'?t\s+hesitate\s+to)\b/i, label: "sign-off filler" },
   { re: /\[[^\]]{1,40}\]/, label: "placeholder brackets" },
