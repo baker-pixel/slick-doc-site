@@ -10,7 +10,7 @@
 // Never-say list (which the social engine already honours) never reached it.
 
 import { playbook } from "../playbooks/index.ts";
-import { AI_TELLS } from "../copy/aiTells.ts";
+import { AI_TELLS, EMAIL_TELLS } from "../copy/aiTells.ts";
 
 // Role / shared inboxes: the local part is not a person's name.
 const NON_NAME_LOCAL_PARTS = new Set([
@@ -163,9 +163,7 @@ const BANNED: { re: RegExp; label: string }[] = [
   { re: /\bno\s+pitch\b/i, label: "'no pitch'" },
   // AI tells shared with social (copy/aiTells.ts), then the email-only ones.
   ...AI_TELLS,
-  { re: /\bgreat\s+news\b/i, label: "stock phrase" },
-  { re: /\bjust\s+(?:checking\s+in|following\s+up|touching\s+base|circling\s+back)\b/i, label: "stock opener ('just checking in')" },
-  { re: /\b(?:feel\s+free\s+to\s+(?:reach|contact|ask)|don'?t\s+hesitate\s+to)\b/i, label: "sign-off filler" },
+  ...EMAIL_TELLS,
   { re: /\[[^\]]{1,40}\]/, label: "placeholder brackets" },
 ];
 

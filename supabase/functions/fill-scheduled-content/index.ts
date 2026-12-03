@@ -14,6 +14,7 @@ import { hasBusinessContext } from "../_shared/client/businessContext.ts";
 import { collectRecentTopics, pickPillar, RECENT_TOPIC_LIMIT } from "../_shared/social/topicLedger.ts";
 import { extractTopic } from "../_shared/social/topicExtract.ts";
 import { playbook } from "../_shared/playbooks/index.ts";
+import { replaceEmDashes } from "../_shared/copy/aiTells.ts";
 import { collectRecentOpenings, copyViolations, ctaTypeFor, stripTrailingEllipsis, NARRATIVE_PILLAR, openingCollision, openingOf, pickFormat, POST_FORMATS, shouldMentionSeason, varietyBlock, type CtaType, type PostFormat } from "../_shared/social/postVariety.ts";
 import { planPostAngle, type PostBrief } from "../_shared/social/postAngle.ts";
 import { NO_FABRICATION_GUARDRAIL } from "../_shared/ai/ai.ts";
@@ -732,7 +733,9 @@ async function generateContent(
     if (!text) throw new Error("No content returned from AI");
     // Strip invisible chars / non-breaking hyphens and repair a garbled brand name
     // before anything is stored, QA'd, approved or published.
-    return cleanGeneratedText(text, client.business_name);
+    const cleaned = cleanGeneratedText(text, client.business_name);
+    // Em dashes are fixed in code for social posts (copy/aiTells.ts), not sent back for a rewrite.
+    return slot.content_type === "social_post" ? replaceEmDashes(cleaned) : cleaned;
   };
 
   let content = await draft(user);

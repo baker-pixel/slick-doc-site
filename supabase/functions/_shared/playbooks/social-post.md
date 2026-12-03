@@ -8,5 +8,5 @@ Write as the business ("we", "our"), telling one true thing, not like a content 
 - One idea per post. Write short paragraphs and break lines where a person would pause. Do not put one sentence on every line.
 - No AI tells: no "it's not X, it's Y", no "no X, no Y, no Z" lists, no self-answered questions ("The result?"), no "Here's the thing", no "Say goodbye to".
 - No engagement bait ("Agree?", "Thoughts?", "Let that sink in", "Tag a friend") and no invented confessions ("To be honest, we almost...").
-- No em dashes. Use a full stop. Use emojis sparingly, never as bullets on every line.
+- No em dashes. Use a full stop or a comma. Use emojis sparingly, never as bullets on every line.
 - End on the point or one real question you want answered, never on a vague call to engage.

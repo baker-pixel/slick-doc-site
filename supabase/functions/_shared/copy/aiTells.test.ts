@@ -23,3 +23,28 @@ Deno.test("plain copy passes", () => {
   ];
   for (const s of ok) assertEquals(aiTellViolations(s), [], `should pass: ${s}`);
 });
+
+import { emailTellViolations } from "./aiTells.ts";
+
+Deno.test("email tells add openers, sign-off filler and subject bait to the shared list", () => {
+  const bad = [
+    "I hope this email finds you well.",
+    "Just checking in on my last note.",
+    "Feel free to reach out with any questions.",
+    "Great news! Your report is ready.",
+    "You won't believe what we found.",
+    "It's not about leads, it's about the right leads.",
+  ];
+  for (const s of bad) assert(emailTellViolations(s).length > 0, `should flag: ${s}`);
+  assertEquals(emailTellViolations("Your report is ready. Book a 15 minute walkthrough this week?"), []);
+});
+
+import { replaceEmDashes } from "./aiTells.ts";
+
+Deno.test("replaceEmDashes turns dashes into commas, drops leading and trailing ones, keeps en-dash ranges", () => {
+  assertEquals(replaceEmDashes("Fresh daily \u2014 hand roasted."), "Fresh daily, hand roasted.");
+  assertEquals(replaceEmDashes("clicks\u2014Orange Door can help"), "clicks, Orange Door can help");
+  assertEquals(replaceEmDashes("Open 9\u20135 daily."), "Open 9\u20135 daily.");
+  assertEquals(replaceEmDashes("\u2014 Sam, owner"), "Sam, owner");
+  assertEquals(replaceEmDashes("Wait for it \u2014"), "Wait for it");
+});

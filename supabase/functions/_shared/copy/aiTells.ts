@@ -23,3 +23,31 @@ export const AI_TELLS: Tell[] = [
 export function aiTellViolations(text: string): string[] {
   return [...new Set(AI_TELLS.filter(({ re }) => re.test(text)).map(({ label }) => label))];
 }
+
+// Email-only tells: stock openers, sign-off filler and subject-line bait. Shared by cold
+// outreach and the admin template generator.
+export const EMAIL_TELLS: Tell[] = [
+  { re: /\bgreat\s+news\b/i, label: "stock phrase" },
+  { re: /\bjust\s+(?:checking\s+in|following\s+up|touching\s+base|circling\s+back)\b/i, label: "stock opener ('just checking in')" },
+  { re: /\b(?:feel\s+free\s+to\s+(?:reach|contact|ask)|don'?t\s+hesitate\s+to)\b/i, label: "sign-off filler" },
+  { re: /\bi\s+hope\s+(?:this|you)[^.]{0,40}(?:finds?|well)\b/i, label: "stock opener ('I hope this finds you well')" },
+  { re: /\byou\s+won(?:'|\u2019)?t\s+believe\b/i, label: "subject-line bait" },
+];
+
+/** Shared plus email-only AI tells found in `text`. */
+export function emailTellViolations(text: string): string[] {
+  const all = [...AI_TELLS, ...EMAIL_TELLS];
+  return [...new Set(all.filter(({ re }) => re.test(text)).map(({ label }) => label))];
+}
+
+/**
+ * Em dashes are the most common tell in generated posts (about 4 in 10 in practice), so they are
+ * fixed in code rather than spending a rewrite call on each: a dash becomes a comma, a leading
+ * or trailing one is dropped. En dashes are left alone (number ranges like 9\u20135 are fine).
+ */
+export function replaceEmDashes(text: string): string {
+  return text
+    .replace(/^[ \t]*\u2014[ \t]*/gm, "")
+    .replace(/[ \t]*\u2014[ \t]*$/gm, "")
+    .replace(/[ \t]*\u2014[ \t]*/g, ", ");
+}

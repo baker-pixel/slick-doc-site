@@ -3,8 +3,7 @@ import { copyViolations, socialTellViolations } from "./postVariety.ts";
 
 const ctx = { businessName: "Vienna Coffee", platform: "linkedin" };
 
-Deno.test("social tells: dashes, engagement bait, vulnerability", () => {
-  assert(socialTellViolations("We roast daily — fresh every morning.").some((v) => v.includes("dashes")));
+Deno.test("social tells: engagement bait, vulnerability", () => {
   assert(socialTellViolations("Cold brew season is here. Agree?").some((v) => v.includes("engagement bait")));
   assert(socialTellViolations("Roasting is slow work. Let that sink in.").some((v) => v.includes("engagement bait")));
   assert(socialTellViolations("To be honest, we almost closed in 2020.").some((v) => v.includes("confession")));

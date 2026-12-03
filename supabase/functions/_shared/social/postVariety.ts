@@ -269,7 +269,6 @@ const LIST_LINE = /^\s*(?:[-*\u2022]|\d+[.)])\s/;
 /** Labels of social-only AI tells in `body` (hashtag lines already removed). */
 export function socialTellViolations(body: string): string[] {
   const out: string[] = [];
-  if (/[\u2014\u2013]/.test(body)) out.push("it uses em or en dashes; use a full stop or a line break");
   if (ENGAGEMENT_BAIT.test(body)) out.push("it ends on engagement bait (\"Agree?\", \"Thoughts?\", \"Let that sink in\"); end on the point or a real question");
   if (MANUFACTURED_VULNERABILITY.test(body)) out.push("it uses a 'to be honest' style confession with no real story behind it");
   const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
