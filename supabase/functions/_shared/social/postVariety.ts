@@ -1,3 +1,4 @@
+import { aiTellViolations } from "../copy/aiTells.ts";
 // Variety engine for the social agent's captions.
 //
 // Topic memory alone (topicLedger.ts) stops the SAME SUBJECT repeating, but a
@@ -260,6 +261,27 @@ const SHARE_CTA = /\bshare your (experience|view|approach|thoughts|story)\b/i;
 const withoutHashtagLines = (c: string) =>
   c.split("\n").filter((l) => !/^\s*(#[\p{L}\p{N}_]+\s*)+$/u.test(l)).join("\n");
 
+// Social-only tells (marketingskills `social` skill, "No AI Tells"). Pure, so they are unit tested.
+const ENGAGEMENT_BAIT = /\b(?:agree\?|thoughts\?|let that sink in|read that again|tag (?:someone|a friend)|double[- ]tap|drop a [^\s]+ (?:below|if))/i;
+const MANUFACTURED_VULNERABILITY = /\b(?:i(?:'|\u2019)ll be honest|to be (?:completely |totally )?honest|truth be told|confession:)/i;
+const LIST_LINE = /^\s*(?:[-*\u2022]|\d+[.)])\s/;
+
+/** Labels of social-only AI tells in `body` (hashtag lines already removed). */
+export function socialTellViolations(body: string): string[] {
+  const out: string[] = [];
+  if (ENGAGEMENT_BAIT.test(body)) out.push("it ends on engagement bait (\"Agree?\", \"Thoughts?\", \"Let that sink in\"); end on the point or a real question");
+  if (MANUFACTURED_VULNERABILITY.test(body)) out.push("it uses a 'to be honest' style confession with no real story behind it");
+  const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
+  const prose = lines.filter((l) => !LIST_LINE.test(l));
+  // Broetry: five or more prose lines, nearly all one short sentence each.
+  if (prose.length >= 5 && prose.filter((l) => l.split(/\s+/).length <= 12).length / prose.length >= 0.8) {
+    out.push("it is one short sentence per line all the way down (broetry); write paragraphs");
+  }
+  // Emoji used as bullets: three or more lines that open with a pictograph.
+  if (lines.filter((l) => /^\p{Extended_Pictographic}/u.test(l)).length >= 3) out.push("it opens several lines with an emoji as a bullet; use plain text");
+  return out;
+}
+
 /** Problems in a draft that should trigger one rewrite. Empty array = clean. */
 export function copyViolations(content: string, ctx: CopyContext = {}): string[] {
   const body = withoutHashtagLines(content);
@@ -273,6 +295,10 @@ export function copyViolations(content: string, ctx: CopyContext = {}): string[]
 
   if (/\b(I|I[\u2019']d|I[\u2019']m|I[\u2019']ll|I[\u2019']ve|me|my)\b/.test(body)) found.push(`it speaks as "I" or "me"; a company page says "we", "us" and "our"`);
   if (SHARE_CTA.test(body)) found.push(`it uses a "Share your ..." call to action; ask a specific question or point to something real instead`);
+
+  // Machine-written phrasing (shared with outreach) plus the social-only tells.
+  for (const label of aiTellViolations(body)) found.push(`it uses a ${label}; state the point directly instead`);
+  for (const label of socialTellViolations(body)) found.push(`${label}; rewrite it`);
 
   if (ctx.businessName) {
     const lower = body.toLowerCase();

@@ -2,6 +2,8 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/core/http.ts";
 import { callAIJson, AIError } from "../_shared/ai/ai.ts";
+import { playbook } from "../_shared/playbooks/index.ts";
+import { emailTellViolations } from "../_shared/copy/aiTells.ts";
 import { checkAdminAuth } from "../_shared/core/auth.ts";
 
 interface GenerateRequest {
@@ -173,7 +175,9 @@ In your response, include a "variable_docs" field that documents each variable u
 - name: the variable name without braces
 - description: what this variable represents
 - example: an example value
-- required: whether this is required for sending`;
+- required: whether this is required for sending
+
+${playbook("email-template")}`;
 
     const userPrompt = `Create a ${templateType} email template with the following requirements:
 
@@ -207,6 +211,28 @@ Remember to return valid JSON with name, slug, subject, html_content, descriptio
         });
       }
       throw e;
+    }
+
+    // Style lint: the drafting model reaches for machine-sounding phrasing. One rewrite with the
+    // exact problems named; keep the rewrite only if it has fewer, so this can never make a draft worse.
+    // deno-lint-ignore no-explicit-any
+    const tellsIn = (t: any) => emailTellViolations(`${t?.subject ?? ""}\n${String(t?.html_content ?? "").replace(/<[^>]+>/g, " ")}`);
+    const firstTells = tellsIn(templateData);
+    if (firstTells.length) {
+      console.warn("[generate-email-template] style violations, retrying once:", firstTells.join("; "));
+      try {
+        // deno-lint-ignore no-explicit-any
+        const retry = await callAIJson<any>({
+          source: "generate-email-template",
+          system: systemPrompt,
+          prompt: `${userPrompt}\n\nREWRITE: the previous draft used phrasing that reads as machine-written (${firstTells.join("; ")}). Return the same JSON with those removed. Say each point directly.`,
+          maxTokens: 4096,
+          temperature: 0.7,
+        });
+        if (retry?.subject && retry?.html_content && tellsIn(retry).length < firstTells.length) templateData = retry;
+      } catch (e) {
+        console.warn("[generate-email-template] style retry failed, keeping first draft:", e instanceof Error ? e.message : e);
+      }
     }
 
     // Validate required fields
