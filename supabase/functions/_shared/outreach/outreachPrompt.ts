@@ -9,6 +9,8 @@
 // about, step 2 invited a social-proof line, and the client's Verified Facts /
 // Never-say list (which the social engine already honours) never reached it.
 
+import { playbook } from "../playbooks/index.ts";
+
 // Role / shared inboxes: the local part is not a person's name.
 const NON_NAME_LOCAL_PARTS = new Set([
   "info", "hello", "hi", "hey", "contact", "sales", "team", "support", "admin",
@@ -96,11 +98,7 @@ export function toneInstruction(tone: unknown): string {
  * actually enforces these, with a retry, so the prompt does not need to list
  * every banned phrase.
  */
-export const OUTREACH_STYLE_RULES = `Write like a person typing a quick note: short sentences, contractions, no hype.
-- No compliments, and never claim to have followed or researched them. Refer to them only through RECIPIENT facts and the ANGLE. Never invent a problem for them: any challenge is phrased as a question.
-- Describe the sender only from VERIFIED FACTS and services. Invent no customers, results, stats or social proof ("businesses like yours", "we've helped").
-- No buzzwords (unlock, leverage, streamline, seamless), no "reach out", no exclamation marks, no dashes in the body.
-- Subject: 2-6 plain words, no colon, naming something specific about THEM (their product, service or place). Never "quick question". End with one question. At most one link.`;
+export const OUTREACH_STYLE_RULES = playbook("outreach-email");
 
 export type Audience = "cold" | "existing";
 

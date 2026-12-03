@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import { angleBlock, angleForStep, findOutreachViolations, groundedIn, parseAngle, stepBrief } from "./outreachPrompt.ts";
+import { angleBlock, angleForStep, findOutreachViolations, groundedIn, OUTREACH_STYLE_RULES, parseAngle, stepBrief } from "./outreachPrompt.ts";
 
 const FACTS = "Vienna Coffee Company. Coffee Roastery & Retail in Maryville, Tennessee. Coffee Sales, Coffee Subscriptions, Gift Cards, Coffee Classes and Tours, Meeting Room Rentals, Catering, Wholesale Coffee Supply. Multiple locations including Downtown Maryville and Maryville College.";
 
@@ -80,4 +80,11 @@ Deno.test("AI-tell phrasing is rejected, plain phrasing passes", () => {
     "Would a short call next week work?",
   ];
   for (const s of ok) assertEquals(findOutreachViolations(wrap(s), opts), [], `should pass: ${s}`);
+});
+
+Deno.test("style rules come from the playbook and a rule-abiding draft passes the lint it describes", () => {
+  assert(OUTREACH_STYLE_RULES.includes("VERIFIED FACTS"));
+  assert(OUTREACH_STYLE_RULES.includes("No AI tells"));
+  const html = "<p>Hi there,</p><p>You roast coffee in Maryville. How do new people find your classes?</p><p>— Orange Door</p>";
+  assertEquals(findOutreachViolations({ subject: "Maryville coffee classes", html }, { greeting: "Hi there," }), []);
 });
