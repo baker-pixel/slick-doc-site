@@ -684,7 +684,7 @@ export function ClientSeoTab({ clientAccountId }: Props) {
                     <div className="flex flex-wrap gap-1.5">
                       {[
                         { label: "Schema markup", ok: aiReadiness.schema_score >= 15 },
-                        { label: "llms.txt", ok: aiReadiness.llms_txt_score >= 8 },
+                        { label: "llms.txt", ok: aiReadiness.llms_txt_score >= 4 },
                         { label: "FAQ structure", ok: aiReadiness.faq_structure_score >= 14 },
                         { label: "Crawlable by AI bots", ok: aiReadiness.crawlability_score >= 10 },
                       ].map((item) => (

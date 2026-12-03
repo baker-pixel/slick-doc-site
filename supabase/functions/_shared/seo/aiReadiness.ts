@@ -10,10 +10,11 @@
 // crawler/answer engine at all," not "does an AI actually mention it."
 
 import type { parseOnPage } from "./seoSignals.ts";
+import { aiBotAccessScore, isBotAllowed, parseRobots } from "./robotsAccess.ts";
 
 export interface AiReadinessScores {
   schema_score: number; // 0-25
-  llms_txt_score: number; // 0-10
+  llms_txt_score: number; // 0-4 (see LLMS_TXT_MAX)
   faq_structure_score: number; // 0-20
   entity_consistency_score: number; // 0-20
   crawlability_score: number; // 0-15
@@ -88,15 +89,17 @@ function scoreEntityConsistency(blocks: Record<string, unknown>[], textSample: s
   return Math.min(score, 20);
 }
 
+// Crawlability (0-15): 2 robots.txt present, 3 the generic (*) rule does not shut
+// crawlers out, 3 an XML sitemap, 7 AI-bot access. AI-bot access follows the
+// marketingskills `ai-seo` audit: search and user-retrieval bots count, training
+// bots (GPTBot, ClaudeBot) do not, and a named group overrides `*` (robotsAccess.ts).
 async function scoreCrawlability(origin: string, robots: { ok: boolean; body: string }, looksLikeEmptySpa: boolean): Promise<number> {
   let score = 0;
-  if (robots.ok) {
-    score += 5;
-    const blanketBlock = /user-agent:\s*\*[\s\S]{0,40}disallow:\s*\/\s*$/im.test(robots.body);
-    if (!blanketBlock) score += 5;
-  }
+  if (robots.ok) score += 2;
+  if (isBotAllowed(parseRobots(robots.body), "*")) score += 3;
   const sitemap = await fetchOk(`${origin}/sitemap.xml`);
-  if (sitemap.ok && /<loc>/i.test(sitemap.body)) score += 5;
+  if (sitemap.ok && /<loc>/i.test(sitemap.body)) score += 3;
+  score += aiBotAccessScore(robots.body);
   // robots.txt/sitemap permission is moot if the actual content isn't there
   // for a non-JS-executing crawler to read -- the exact failure mode this
   // score exists to catch.
@@ -104,16 +107,13 @@ async function scoreCrawlability(origin: string, robots: { ok: boolean; body: st
   return score;
 }
 
-async function scoreLlmsTxt(origin: string, robotsBody: string): Promise<number> {
+// llms.txt is worth little: Google says no special files are needed, and no study
+// isolates a citation lift from it. It counts for presence only, with a small cap,
+// and there is no partial credit for merely not blocking bots (that is crawlability's job).
+const LLMS_TXT_MAX = 4;
+async function scoreLlmsTxt(origin: string): Promise<number> {
   const llms = await fetchOk(`${origin}/llms.txt`);
-  if (llms.ok && llms.body.trim().length > 50) return 10;
-  // Partial credit: robots.txt exists and doesn't explicitly block known AI crawlers.
-  const aiBots = ["gptbot", "perplexitybot", "claudebot", "google-extended"];
-  const blocksAiBot = aiBots.some((bot) =>
-    new RegExp(`user-agent:\\s*${bot}[\\s\\S]{0,60}disallow:\\s*/\\s*$`, "im").test(robotsBody)
-  );
-  if (robotsBody && !blocksAiBot) return 4;
-  return 0;
+  return llms.ok && llms.body.trim().length > 50 ? LLMS_TXT_MAX : 0;
 }
 
 function scoreFactDensity(signals: Signals): number {
@@ -143,13 +143,12 @@ export async function computeAiReadiness(html: string, url: string, signals: Sig
   const entity_consistency_score = scoreEntityConsistency(blocks, signals.text_sample);
   const fact_density_score = scoreFactDensity(signals);
   const [crawlability_score, llms_txt_score] = origin
-    ? await Promise.all([scoreCrawlability(origin, robots, signals.looks_like_empty_spa), scoreLlmsTxt(origin, robots.body)])
+    ? await Promise.all([scoreCrawlability(origin, robots, signals.looks_like_empty_spa), scoreLlmsTxt(origin)])
     : [0, 0];
 
-  const total_score = Math.min(
-    100,
-    schema_score + llms_txt_score + faq_structure_score + entity_consistency_score + crawlability_score + fact_density_score,
-  );
+  // Sub-score maxima now sum to 94 (llms.txt is capped at 4), so scale to keep 0-100.
+  const raw = schema_score + llms_txt_score + faq_structure_score + entity_consistency_score + crawlability_score + fact_density_score;
+  const total_score = Math.min(100, Math.round((raw * 100) / 94));
 
   return {
     schema_score,

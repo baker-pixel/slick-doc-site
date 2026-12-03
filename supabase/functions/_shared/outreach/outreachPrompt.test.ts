@@ -58,3 +58,26 @@ Deno.test("angleForStep gives each follow-up a different angle and the last step
   assertEquals(angleForStep([a, b], 4), null);
   assertEquals(angleForStep([], 1), null);
 });
+
+Deno.test("AI-tell phrasing is rejected, plain phrasing passes", () => {
+  const opts = { greeting: "Hi there," };
+  const wrap = (s: string) => ({ subject: "Maryville coffee classes", html: `<p>Hi there,</p><p>${s}</p><p>— Orange Door</p>` });
+  const bad = [
+    "It's not about more posts, it's about the right ones.",
+    "Not because you lack time. Because the tools are scattered.",
+    "No contracts, no setup fees, no hassle.",
+    "The result? More bookings.",
+    "The best part: it keeps learning.",
+    "Say goodbye to guesswork.",
+    "Here's the thing about local search.",
+    "Just checking in on my last note.",
+    "Feel free to reach out with any questions.",
+  ];
+  for (const s of bad) assert(findOutreachViolations(wrap(s), opts).length > 0, `should flag: ${s}`);
+  const ok = [
+    "How do new people find your classes? No card needed to try it.",
+    "That is not a problem we see often, but how do you track bookings today?",
+    "Would a short call next week work?",
+  ];
+  for (const s of ok) assertEquals(findOutreachViolations(wrap(s), opts), [], `should pass: ${s}`);
+});
