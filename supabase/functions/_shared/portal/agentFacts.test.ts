@@ -1,0 +1,59 @@
+import { assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
+import { ago, prospectFacts, seoFacts, socialFacts } from "../../../../src/lib/agentFacts.ts";
+
+const NOW = Date.UTC(2026, 11, 4, 12, 30);
+const iso = (daysAgo: number) => new Date(NOW - daysAgo * 86_400_000).toISOString();
+const inDays = (d: number) => new Date(NOW + d * 86_400_000).toISOString();
+const row = (status: string, over: Record<string, string | null> = {}) =>
+  ({ status, published_at: null, scheduled_for: null, updated_at: iso(1), ...over });
+
+Deno.test("social: counts this month's published posts and what is scheduled ahead", () => {
+  const f = socialFacts([
+    row("published", { published_at: iso(1) }),
+    row("published", { published_at: iso(2) }),
+    row("published", { published_at: iso(40) }), // last month
+    row("scheduled", { scheduled_for: inDays(3) }),
+    row("scheduled", { scheduled_for: inDays(-1) }), // overdue: not "ahead"
+    row("draft"),
+  ], NOW);
+  assertEquals(f.tiles.map((t) => [t.label, t.value]), [["Published this month", "2"], ["Scheduled ahead", "1"]]);
+  assertEquals(f.lastActivityAt, iso(1));
+  assertEquals(f.warning, undefined);
+});
+
+Deno.test("social: recent failures raise a warning tile, old ones do not", () => {
+  const f = socialFacts([row("failed", { updated_at: iso(2) }), row("failed", { updated_at: iso(3) }), row("failed", { updated_at: iso(60) })], NOW);
+  assertEquals(f.tiles.at(-1)?.tone, "warn");
+  assertEquals(f.tiles.at(-1)?.value, "2");
+  assertEquals(f.warning?.startsWith("2 posts didn't publish"), true);
+  assertEquals(socialFacts([row("failed", { updated_at: iso(60) })], NOW).warning, undefined);
+});
+
+Deno.test("social: a single failure uses the singular", () => {
+  assertEquals(socialFacts([row("failed")], NOW).warning?.startsWith("1 post didn't publish"), true);
+});
+
+Deno.test("social: no rows reads as zeros, with no last activity", () => {
+  const f = socialFacts([], NOW);
+  assertEquals(f.tiles.map((t) => t.value), ["0", "0"]);
+  assertEquals(f.lastActivityAt, null);
+});
+
+Deno.test("seo: shows the latest score, or says it has not scanned", () => {
+  assertEquals(seoFacts({ score: 81.4, created_at: iso(1) }, 7).tiles.map((t) => t.value), ["81/100", "7"]);
+  assertEquals(seoFacts(null, 0).tiles[0].value, "Not scanned yet");
+  assertEquals(seoFacts({ score: null, created_at: iso(1) }, 0).tiles[0].value, "Not scanned yet");
+});
+
+Deno.test("prospect: uses the server stats, and is empty when they failed to load", () => {
+  assertEquals(prospectFacts({ emailed: 40, opened: 12, replied: 3 }).tiles.map((t) => t.value), ["40", "12", "3"]);
+  assertEquals(prospectFacts(null).tiles, []);
+});
+
+Deno.test("ago: plain wording and no crash on bad input", () => {
+  assertEquals(ago(iso(0), NOW), "just now");
+  assertEquals(ago(new Date(NOW - 3 * 3_600_000).toISOString(), NOW), "3 hours ago");
+  assertEquals(ago(iso(1), NOW), "1 day ago");
+  assertEquals(ago(null, NOW), null);
+  assertEquals(ago("not a date", NOW), null);
+});

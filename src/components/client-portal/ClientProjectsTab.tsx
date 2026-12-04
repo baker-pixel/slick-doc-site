@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils";
 import { PageHeader, StatCard, ModernCard, EmptyState, StatusBadge } from "./PortalUI";
 import { toast } from "sonner";
 import { getEdgeErrorMessage, friendlyEdgeMessage } from "@/lib/edge-error";
+import { useAgentFacts } from "./agents/useAgentFacts";
+import { AgentFactsStrip } from "./agents/AgentFactsStrip";
+import { socialFacts, seoFacts, prospectFacts, type Facts } from "@/lib/agentFacts";
 
 interface Project {
   id: string;
@@ -131,6 +134,14 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
   // SEO's blocker is different (a URL to crawl, not industry/audience) --
   // tracked separately so the SEO card explains the right thing.
   const [hasWebsiteUrl, setHasWebsiteUrl] = useState(true);
+  // Realtime callbacks are created once, so they must read the current project ids from a ref.
+  // A plain `projects` read inside them is the empty first-render value, which silently broke
+  // live comment updates.
+  const projectIdsRef = useRef<string[]>([]);
+  // Open the first working agent once. Re-running this on every refetch used to undo a client's
+  // own expand/collapse whenever any milestone changed.
+  const didAutoExpand = useRef(false);
+  const agentData = useAgentFacts(clientAccountId);
 
   useEffect(() => {
     supabase
@@ -149,18 +160,25 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
     fetchProjects();
 
     const projectsChannel = supabase
-      .channel('client-projects-realtime')
+      .channel(`client-projects-${clientAccountId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'client_projects', filter: `client_account_id=eq.${clientAccountId}` }, () => fetchProjects())
       .subscribe();
 
+    // These two tables have no client filter, so every portal gets every client's events.
+    // Ignore the ones that are not about this client's projects instead of refetching for all of them.
+    // deno-lint-ignore no-explicit-any
+    const mine = (payload: any) => {
+      const pid = payload?.new?.project_id ?? payload?.old?.project_id;
+      return !pid || projectIdsRef.current.includes(pid);
+    };
     const milestonesChannel = supabase
-      .channel('project-milestones-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_milestones' }, () => fetchProjects())
+      .channel(`project-milestones-${clientAccountId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_milestones' }, (payload) => { if (mine(payload)) fetchProjects(); })
       .subscribe();
 
     const commentsChannel = supabase
-      .channel('project-comments-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_comments' }, () => fetchComments())
+      .channel(`project-comments-${clientAccountId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_comments' }, (payload) => { if (mine(payload)) fetchComments(); })
       .subscribe();
 
     return () => {
@@ -181,9 +199,12 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
 
       if (error) throw error;
       setProjects(projectsData || []);
+      projectIdsRef.current = (projectsData || []).map((p) => p.id);
 
-      const inProgressProject = projectsData?.find(p => p.status === 'in_progress');
-      if (inProgressProject) setExpandedProject(inProgressProject.id);
+      if (!didAutoExpand.current) {
+        const inProgressProject = projectsData?.find(p => p.status === 'in_progress');
+        if (inProgressProject) { setExpandedProject(inProgressProject.id); didAutoExpand.current = true; }
+      }
 
       if (projectsData && projectsData.length > 0) {
         const projectIds = projectsData.map((p) => p.id);
@@ -259,7 +280,7 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
 
   const fetchComments = async (projectIds?: string[]) => {
     try {
-      const ids = projectIds || projects.map(p => p.id);
+      const ids = projectIds || projectIdsRef.current;
       if (ids.length === 0) return;
 
       const { data: commentsData } = await supabase
@@ -391,6 +412,20 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
     return requests[0];
   };
 
+  // Per-agent numbers. Computed before the early returns below so hook order never changes.
+  const factsByKind = useMemo<Partial<Record<string, Facts>>>(() => {
+    if (!agentData.loaded) return {};
+    const seoProject = projects.find((p) => p.kind === "seo");
+    const fixesWaiting = seoProject
+      ? (milestones[seoProject.id] || []).filter((m) => m.status !== "completed").length
+      : 0;
+    return {
+      social: socialFacts(agentData.calendar),
+      seo: seoFacts(agentData.audit, fixesWaiting),
+      ...(agentData.outreach ? { prospect: prospectFacts(agentData.outreach) } : {}),
+    };
+  }, [agentData, projects, milestones]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -462,12 +497,14 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
       </div>
 
       {/* Stats Grid */}
-      <div className={cn("grid grid-cols-1 sm:grid-cols-3 gap-4", settingUpCount > 0 && "lg:grid-cols-4")}>
-        <StatCard label="Active Agents" value={projects.length} icon={Bot} index={0} />
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+        <StatCard label="Your Agents" value={projects.length} icon={Bot} index={0} />
         <StatCard label="Working Now" value={inProgressCount} icon={Rocket} index={1} />
-        <StatCard label="Completed" value={completedCount} icon={CheckCircle} index={2} />
         {settingUpCount > 0 && (
-          <StatCard label="Setting Up" value={settingUpCount} icon={Clock} index={3} />
+          <StatCard label="Setting Up" value={settingUpCount} icon={Clock} index={2} />
+        )}
+        {completedCount > 0 && (
+          <StatCard label="Completed" value={completedCount} icon={CheckCircle} index={3} />
         )}
       </div>
 
@@ -566,6 +603,13 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
                           </p>
                         ) : null;
                       })()}
+
+                      {factsByKind[project.kind] && (
+                        <AgentFactsStrip
+                          facts={factsByKind[project.kind]!}
+                          onFix={onNavigateToTab && agentDetailTab[project.kind] ? () => onNavigateToTab(agentDetailTab[project.kind]) : undefined}
+                        />
+                      )}
 
                       {/* Progress Bar */}
                       <div className="space-y-2 mb-4">
@@ -668,8 +712,11 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
                       )}
                     </div>
                     <button
+                      type="button"
                       onClick={() => setExpandedProject(isExpanded ? null : project.id)}
-                      className="p-2 rounded-lg hover:bg-muted/50"
+                      aria-expanded={isExpanded}
+                      aria-label={`${isExpanded ? "Hide" : "Show"} details for ${agent.name}`}
+                      className="p-2 rounded-lg hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                     >
                       <motion.div
                         animate={{ rotate: isExpanded ? 180 : 0 }}
