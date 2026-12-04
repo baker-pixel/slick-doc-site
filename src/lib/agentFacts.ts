@@ -82,3 +82,60 @@ export function ago(iso: string | null, now = Date.now()): string | null {
   const days = Math.round(h / 24);
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
+
+// ---- Agent state: the one word a client reads first ----
+
+export type AgentState = "needs_you" | "working" | "setting_up" | "paused" | "done";
+
+export interface StateInput {
+  projectStatus: string;
+  /** Set when the agent cannot start until the client does something. */
+  blockedReason?: string | null;
+  /** Set when something the agent did went wrong in a way the client can act on. */
+  warning?: string | null;
+}
+
+export function agentState(i: StateInput): AgentState {
+  if (i.blockedReason || i.warning) return "needs_you";
+  if (i.projectStatus === "awaiting_setup") return "setting_up";
+  if (i.projectStatus === "on_hold") return "paused";
+  if (i.projectStatus === "completed") return "done";
+  return "working";
+}
+
+export const STATE_LABEL: Record<AgentState, string> = {
+  needs_you: "Needs you",
+  working: "Working",
+  setting_up: "Setting up",
+  paused: "Paused",
+  done: "Done",
+};
+
+const STATE_ORDER: AgentState[] = ["needs_you", "working", "setting_up", "paused", "done"];
+
+/** Agents that need the client first. Stable for ties. */
+export function sortByState<T>(items: T[], stateOf: (t: T) => AgentState): T[] {
+  return items
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => STATE_ORDER.indexOf(stateOf(a.t)) - STATE_ORDER.indexOf(stateOf(b.t)) || a.i - b.i)
+    .map((x) => x.t);
+}
+
+/** One sentence that answers "is everything running?". */
+export function summaryLine(states: AgentState[]): string {
+  const n = states.length;
+  if (n === 0) return "";
+  const count = (s: AgentState) => states.filter((x) => x === s).length;
+  const need = count("needs_you");
+  const working = count("working");
+  const setting = count("setting_up");
+  const noun = (k: number) => (k === 1 ? "agent" : "agents");
+  if (need > 0) {
+    const rest = working > 0 ? ` ${working} ${working === 1 ? "is" : "are"} working.` : "";
+    return `${need} ${noun(need)} ${need === 1 ? "needs" : "need"} you.${rest}`;
+  }
+  if (working === n) return n === 1 ? "Your agent is working." : `All ${n} agents are working.`;
+  if (setting === n) return n === 1 ? "Your agent is being set up." : "Your agents are being set up.";
+  if (working > 0) return `${working} of ${n} agents are working. ${n - working} not running yet.`;
+  return `${n} ${noun(n)}, none running right now.`;
+}

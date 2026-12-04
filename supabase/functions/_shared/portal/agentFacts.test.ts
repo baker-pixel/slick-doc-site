@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import { ago, prospectFacts, seoFacts, socialFacts } from "../../../../src/lib/agentFacts.ts";
+import { ago, agentState, prospectFacts, seoFacts, socialFacts, sortByState, summaryLine } from "../../../../src/lib/agentFacts.ts";
 
 const NOW = Date.UTC(2026, 11, 4, 12, 30);
 const iso = (daysAgo: number) => new Date(NOW - daysAgo * 86_400_000).toISOString();
@@ -56,4 +56,32 @@ Deno.test("ago: plain wording and no crash on bad input", () => {
   assertEquals(ago(iso(1), NOW), "1 day ago");
   assertEquals(ago(null, NOW), null);
   assertEquals(ago("not a date", NOW), null);
+});
+
+Deno.test("state: a blocker or a warning outranks the project status", () => {
+  assertEquals(agentState({ projectStatus: "in_progress" }), "working");
+  assertEquals(agentState({ projectStatus: "in_progress", warning: "x" }), "needs_you");
+  assertEquals(agentState({ projectStatus: "awaiting_setup", blockedReason: "add your URL" }), "needs_you");
+  assertEquals(agentState({ projectStatus: "awaiting_setup" }), "setting_up");
+  assertEquals(agentState({ projectStatus: "on_hold" }), "paused");
+  assertEquals(agentState({ projectStatus: "completed" }), "done");
+  assertEquals(agentState({ projectStatus: "pending" }), "working");
+});
+
+Deno.test("sort: agents that need the client come first, ties keep order", () => {
+  const items = [{ n: "a", s: "working" }, { n: "b", s: "needs_you" }, { n: "c", s: "working" }, { n: "d", s: "done" }];
+  const out = sortByState(items, (i) => i.s as never).map((i) => i.n);
+  assertEquals(out, ["b", "a", "c", "d"]);
+});
+
+Deno.test("summary: reads as a sentence for every mix", () => {
+  assertEquals(summaryLine([]), "");
+  assertEquals(summaryLine(["working", "working", "working"]), "All 3 agents are working.");
+  assertEquals(summaryLine(["working"]), "Your agent is working.");
+  assertEquals(summaryLine(["needs_you", "working", "working"]), "1 agent needs you. 2 are working.");
+  assertEquals(summaryLine(["needs_you", "needs_you", "working"]), "2 agents need you. 1 is working.");
+  assertEquals(summaryLine(["needs_you"]), "1 agent needs you.");
+  assertEquals(summaryLine(["setting_up", "setting_up"]), "Your agents are being set up.");
+  assertEquals(summaryLine(["working", "setting_up", "paused"]), "1 of 3 agents are working. 2 not running yet.");
+  assertEquals(summaryLine(["paused", "done"]), "2 agents, none running right now.");
 });
