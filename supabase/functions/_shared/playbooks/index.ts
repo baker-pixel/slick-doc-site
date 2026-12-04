@@ -10,7 +10,3 @@ export type PlaybookName = keyof typeof PLAYBOOKS;
 export function playbook(name: PlaybookName): string {
   return PLAYBOOKS[name].body;
 }
-
-export function playbookVersion(name: PlaybookName): number {
-  return PLAYBOOKS[name].version;
-}
