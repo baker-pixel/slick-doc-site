@@ -6,17 +6,20 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Loader2, Calendar, Target, CheckCircle, Clock, ChevronDown, Circle,
-  Bot, Rocket, Flag, Send, RefreshCw, Search, Share2, Users, ExternalLink,
+  Bot, Flag, Send, RefreshCw, Search, Share2, Users, ExternalLink,
   MessageSquare, Bell, AlertTriangle, FileDown, Paperclip, Sparkles
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
-import { PageHeader, StatCard, ModernCard, EmptyState, StatusBadge } from "./PortalUI";
+import { PageHeader, ModernCard, EmptyState, StatusBadge } from "./PortalUI";
 import { toast } from "sonner";
 import { getEdgeErrorMessage, friendlyEdgeMessage } from "@/lib/edge-error";
 import { useAgentFacts } from "./agents/useAgentFacts";
 import { AgentFactsStrip } from "./agents/AgentFactsStrip";
-import { socialFacts, seoFacts, prospectFacts, type Facts } from "@/lib/agentFacts";
+import {
+  socialFacts, seoFacts, prospectFacts, agentState, sortByState, summaryLine, STATE_LABEL,
+  type Facts, type AgentState,
+} from "@/lib/agentFacts";
 
 interface Project {
   id: string;
@@ -101,6 +104,16 @@ interface ClientProjectsTabProps {
 // Maps an agent's project kind to its dedicated detail tab elsewhere in the
 // sidebar, so a client can jump from the summary card to the full picture.
 const agentDetailTab: Record<string, string> = { seo: "seo", social: "social", prospect: "prospects" };
+const agentDetailLabel: Record<string, string> = { seo: "SEO Health", social: "Social Media", prospect: "Lead Outreach" };
+
+// One colour per state so a client can scan the list: amber asks for them, green is running.
+const STATE_STYLE: Record<AgentState, string> = {
+  needs_you: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300",
+  working: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300",
+  setting_up: "bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300",
+  paused: "bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300",
+  done: "bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300",
+};
 
 const statusConfig: Record<string, { label: string; variant: "default" | "success" | "warning" | "error" | "info" }> = {
   completed: { label: "Completed", variant: "success" },
@@ -138,9 +151,6 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
   // A plain `projects` read inside them is the empty first-render value, which silently broke
   // live comment updates.
   const projectIdsRef = useRef<string[]>([]);
-  // Open the first working agent once. Re-running this on every refetch used to undo a client's
-  // own expand/collapse whenever any milestone changed.
-  const didAutoExpand = useRef(false);
   const agentData = useAgentFacts(clientAccountId);
 
   useEffect(() => {
@@ -200,11 +210,6 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
       if (error) throw error;
       setProjects(projectsData || []);
       projectIdsRef.current = (projectsData || []).map((p) => p.id);
-
-      if (!didAutoExpand.current) {
-        const inProgressProject = projectsData?.find(p => p.status === 'in_progress');
-        if (inProgressProject) { setExpandedProject(inProgressProject.id); didAutoExpand.current = true; }
-      }
 
       if (projectsData && projectsData.length > 0) {
         const projectIds = projectsData.map((p) => p.id);
@@ -379,22 +384,6 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
     return comments[projectId] || [];
   };
 
-  const getProjectHealth = (project: Project, milestoneList: Milestone[]) => {
-    // Shells with no engine work yet have no target/milestones to be "on track"
-    // or "delayed" against -- an On Track badge here would just be noise.
-    if (project.status === 'completed' || project.status === 'pending' || project.status === 'awaiting_setup') return null;
-    const today = new Date();
-    if (project.target_end_date && new Date(project.target_end_date) < today) {
-      return { label: 'Delayed', cls: 'bg-red-100 text-red-700' };
-    }
-    const overdue = milestoneList.filter(
-      m => m.due_date && new Date(m.due_date) < today && m.status !== 'completed'
-    ).length;
-    if (overdue === 0) return { label: 'On Track', cls: 'bg-emerald-100 text-emerald-700' };
-    if (overdue <= 2) return { label: 'At Risk', cls: 'bg-amber-100 text-amber-700' };
-    return { label: 'Delayed', cls: 'bg-red-100 text-red-700' };
-  };
-
   const isMilestoneOverdue = (milestone: Milestone) => {
     if (!milestone.due_date || milestone.status === 'completed') return false;
     return new Date(milestone.due_date) < new Date();
@@ -410,6 +399,18 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
   const getLatestUpdateRequest = (projectId: string) => {
     const requests = updateRequests[projectId] || [];
     return requests[0];
+  };
+
+  // What stops an agent from starting, in words the client can act on. Null when nothing does.
+  const blockerFor = (p: Project): string | null => {
+    if (p.status !== "awaiting_setup") return null;
+    if (p.kind === "seo" && !hasWebsiteUrl) {
+      return "Add your website URL under \"Confirm Business Information\" on Home (or Settings → Company Context). There is nothing to crawl without it.";
+    }
+    if ((p.kind === "social" || p.kind === "prospect") && !hasBusinessInfo) {
+      return "Complete \"Confirm Business Information\" on Home (or Settings → Company Context) so this agent can start.";
+    }
+    return null;
   };
 
   // Per-agent numbers. Computed before the early returns below so hook order never changes.
@@ -468,18 +469,17 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
   }
 
   const completedCount = projects.filter(p => p.status === 'completed').length;
-  const inProgressCount = projects.filter(p => p.status === 'in_progress').length;
-  const settingUpCount = projects.filter(p => p.status === 'awaiting_setup').length;
-  const statCount = 2 + (settingUpCount > 0 ? 1 : 0) + (completedCount > 0 ? 1 : 0);
-  const statCols = statCount === 2 ? "grid-cols-2" : statCount === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 lg:grid-cols-4";
-  const visibleProjects = showCompleted ? projects : projects.filter(p => p.status !== 'completed');
+  const stateOf = (p: Project): AgentState =>
+    agentState({ projectStatus: p.status, blockedReason: blockerFor(p), warning: factsByKind[p.kind]?.warning });
+  const states = projects.filter((p) => p.status !== "completed").map(stateOf);
+  const visibleProjects = sortByState(showCompleted ? projects : projects.filter(p => p.status !== 'completed'), stateOf);
 
   return (
     <div className="space-y-8">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <PageHeader
           title="Your Agents"
-          description="Track what each agent is doing, ask questions, and request updates"
+          description="What each agent is doing, and whether anything needs you"
           icon={Bot}
           badge={`${projects.length} Agent${projects.length === 1 ? "" : "s"}`}
         />
@@ -498,17 +498,16 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
         )}
       </div>
 
-      {/* Stats Grid */}
-      <div className={cn("grid gap-4", statCols)}>
-        <StatCard label="Your Agents" value={projects.length} icon={Bot} index={0} />
-        <StatCard label="Working Now" value={inProgressCount} icon={Rocket} index={1} />
-        {settingUpCount > 0 && (
-          <StatCard label="Setting Up" value={settingUpCount} icon={Clock} index={2} />
+      {/* One sentence answers "is everything running?" */}
+      <p
+        role="status"
+        className={cn(
+          "text-base font-medium",
+          states.includes("needs_you") ? "text-amber-700 dark:text-amber-400" : "text-foreground",
         )}
-        {completedCount > 0 && (
-          <StatCard label="Completed" value={completedCount} icon={CheckCircle} index={3} />
-        )}
-      </div>
+      >
+        {summaryLine(states)}
+      </p>
 
       {/* Request Update Dialog */}
       <Dialog open={requestUpdateOpen} onOpenChange={setRequestUpdateOpen}>
@@ -550,12 +549,12 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
           const projectMilestones = milestones[project.id] || [];
           const completedMilestones = projectMilestones.filter(m => m.status === 'completed').length;
           const isExpanded = expandedProject === project.id;
-          const config = statusConfig[project.status] || statusConfig.pending;
           const latestUpdate = getLatestUpdateRequest(project.id);
           const projectCommentsList = getProjectComments(project.id);
-          const health = getProjectHealth(project, projectMilestones);
           const agent = getAgentMeta(project.kind);
           const AgentIcon = agent.icon;
+          const state = stateOf(project);
+          const blocker = blockerFor(project);
 
           return (
             <motion.div
@@ -575,38 +574,24 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
                         <div className="min-w-0">
                           <div className="flex items-center gap-3 flex-wrap">
                             <h3 className="text-lg font-semibold text-foreground">{agent.name}</h3>
-                            <StatusBadge status={config.label} variant={config.variant} />
-                            {health && (
-                              <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full", health.cls)}>
-                                {health.label}
-                              </span>
-                            )}
+                            <span className={cn("text-xs font-semibold px-2.5 py-0.5 rounded-full", STATE_STYLE[state])}>
+                              {STATE_LABEL[state]}
+                            </span>
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5">{project.name}</p>
                         </div>
                       </div>
-                      {(() => {
-                        const isAwaitingSetup = project.status === "awaiting_setup";
-                        // SEO's blocker is a missing website URL, not business
-                        // info (it crawls the real site regardless of industry/
-                        // audience); social/prospect are blocked by the latter.
-                        const blockedOnUrl = isAwaitingSetup && project.kind === "seo" && !hasWebsiteUrl;
-                        const blockedOnBusinessInfo =
-                          isAwaitingSetup && !hasBusinessInfo && (project.kind === "social" || project.kind === "prospect");
-                        const blocked = blockedOnUrl || blockedOnBusinessInfo;
-                        const description = blockedOnUrl
-                          ? "Waiting on you: add your website URL under \"Confirm Business Information\" on Home (or Settings → Company Context) — nothing to crawl without it."
-                          : blockedOnBusinessInfo
-                          ? "Waiting on you: complete \"Confirm Business Information\" on Home (or Settings → Company Context) to get this started."
-                          : project.kind === "seo" && factsByKind.seo
+                      <p className="text-sm mb-4 line-clamp-2 text-muted-foreground">
+                        {project.kind === "seo" && factsByKind.seo
                           ? agent.tagline // the strip below already shows the score and open fixes
-                          : project.description || agent.tagline;
-                        return description ? (
-                          <p className={cn("text-sm mb-4 line-clamp-2", blocked ? "text-orange-600 dark:text-orange-400 font-medium" : "text-muted-foreground")}>
-                            {description}
-                          </p>
-                        ) : null;
-                      })()}
+                          : project.description || agent.tagline}
+                      </p>
+                      {blocker && (
+                        <div role="status" className="mb-4 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>{blocker}</span>
+                        </div>
+                      )}
 
                       {factsByKind[project.kind] && (
                         <AgentFactsStrip
@@ -631,28 +616,6 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
                         </div>
                       </div>
 
-                      {/* Meta Info */}
-                      <div className="flex flex-wrap gap-4 text-sm mb-4">
-                        {project.start_date && (
-                          <div className="flex items-center gap-2 text-muted-foreground">
-                            <Calendar className="h-4 w-4" />
-                            <span>Started: {format(new Date(project.start_date), "MMM d, yyyy")}</span>
-                          </div>
-                        )}
-                        {project.target_end_date && (
-                          <div className="flex items-center gap-2 text-muted-foreground">
-                            <Flag className="h-4 w-4" />
-                            <span>Target: {format(new Date(project.target_end_date), "MMM d, yyyy")}</span>
-                          </div>
-                        )}
-                        {projectMilestones.length > 0 && (
-                          <div className="flex items-center gap-2 text-muted-foreground">
-                            <CheckCircle className="h-4 w-4" />
-                            <span>{completedMilestones}/{projectMilestones.length} milestones</span>
-                          </div>
-                        )}
-                      </div>
-
                       {/* Action Buttons */}
                       <div className="flex flex-wrap gap-2">
                         <Button 
@@ -665,11 +628,10 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
                           }}
                         >
                           <RefreshCw className="h-4 w-4 mr-2" />
-                          Request Update
+                          Ask for an update
                         </Button>
                         {onNavigateToTab && agentDetailTab[project.kind] && (
                           <Button
-                            variant="ghost"
                             size="sm"
                             onClick={(e) => {
                               e.stopPropagation();
@@ -677,7 +639,7 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
                             }}
                           >
                             <ExternalLink className="h-4 w-4 mr-2" />
-                            View Full Detail
+                            Open {agentDetailLabel[project.kind]}
                           </Button>
                         )}
                         {projectCommentsList.length > 0 && (
@@ -783,6 +745,28 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
                     >
                       <div className="px-6 pb-6 border-t border-border/50">
                         <div className="pt-6">
+                      {/* Project dates and milestone count live here, behind the details toggle */}
+                      <div className="flex flex-wrap gap-4 text-sm mb-6">
+                        {project.start_date && (
+                          <div className="flex items-center gap-2 text-muted-foreground">
+                            <Calendar className="h-4 w-4" />
+                            <span>Started: {format(new Date(project.start_date), "MMM d, yyyy")}</span>
+                          </div>
+                        )}
+                        {project.target_end_date && (
+                          <div className="flex items-center gap-2 text-muted-foreground">
+                            <Flag className="h-4 w-4" />
+                            <span>Target: {format(new Date(project.target_end_date), "MMM d, yyyy")}</span>
+                          </div>
+                        )}
+                        {projectMilestones.length > 0 && (
+                          <div className="flex items-center gap-2 text-muted-foreground">
+                            <CheckCircle className="h-4 w-4" />
+                            <span>{completedMilestones}/{projectMilestones.length} milestones</span>
+                          </div>
+                        )}
+                      </div>
+
                           <div className="flex items-center justify-between gap-2 mb-1">
                             <h4 className="font-semibold text-foreground flex items-center gap-2">
                               <Target className="h-4 w-4 text-primary" />
@@ -964,7 +948,7 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
                     onClick={() => setExpandedProject(project.id)}
                     className="w-full px-6 pb-4 text-xs text-muted-foreground text-center hover:text-foreground transition-colors"
                   >
-                    Click to view {projectMilestones.length} milestones
+                    Show details · {projectMilestones.length} milestones
                   </button>
                 )}
               </ModernCard>
