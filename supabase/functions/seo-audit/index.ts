@@ -10,6 +10,7 @@ import { LIMITS, buildCopyPrompt, buildCopySystem, checkDraft, cleanDraft, fitTo
 import { CHECKS, RUBRIC_VERSION, computeScores, type CheckDef, type SeoCategory, type Severity } from "../_shared/seo/seoRubric.ts";
 import { runChecks, mk, type Finding } from "../_shared/seo/seoChecks.ts";
 import { upsertSeoProject } from "../_shared/seo/seoProject.ts";
+import { orderActionPlan } from "../_shared/seo/actionPlan.ts";
 import { buildOrganizationJsonLd, buildFaqJsonLd } from "../_shared/seo/schemaMarkup.ts";
 import { buildLlmsTxt } from "../_shared/seo/llmsTxt.ts";
 import { auditWebsite } from "../_shared/seo/websiteAudit.ts";
@@ -380,10 +381,8 @@ serve(async (req) => {
       }
     }
 
-    // action plan: impact/effort ranking (high impact, low effort first)
-    const action_plan = [...findings]
-      .sort((a, b) => (b.impact / b.effort) - (a.impact / a.effort))
-      .map((f) => f.id);
+    // action plan: indexing blockers, then high impact, quick wins, long term (see actionPlan.ts)
+    const action_plan = orderActionPlan(findings);
 
     const results = {
       status: "complete",

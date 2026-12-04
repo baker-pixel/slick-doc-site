@@ -83,7 +83,8 @@ export function runChecks(s: PageSignals, now = Date.now()): Array<Omit<Finding,
   // only e.g. BreadcrumbList schema still needs real entity markup.
   // A plain (non-rendered) fetch cannot see JSON-LD that a tag manager injects, and the schema fix is
   // applied to the live site, so "missing" here could mean adding a duplicate. Say nothing rather than guess.
-  const schemaUnverifiable = s.fetched_via === "plain" && s.may_inject_schema_via_js === true;
+  // A plain fetch cannot see JS-injected schema: either a tag manager is present, or the page is an unrendered shell.
+  const schemaUnverifiable = s.fetched_via === "plain" && (s.may_inject_schema_via_js === true || s.looks_like_empty_spa);
   if (!s.has_entity_schema && !schemaUnverifiable) out.push(mk(CHECKS.missing_schema, p, "Missing structured data that helps Google -- and AI answer engines like ChatGPT and Claude -- understand who you are.", "No Organization/LocalBusiness JSON-LD detected.", { has_entity_schema: false }, { type: "wp_schema_jsonld", payload: {}, expected_baseline: null }));
   if (!s.has_faq_schema && !schemaUnverifiable && s.qa_pairs.length >= 2) out.push(mk(CHECKS.missing_faq_schema, p, "This page already answers real questions in its headings, but that's not marked up as FAQPage schema -- the exact format answer engines like ChatGPT and Perplexity look for to quote you directly.", `${s.qa_pairs.length} question-style heading(s) with answer text found, no FAQPage schema.`, { qa_count: s.qa_pairs.length }, { type: "wp_faq_jsonld", payload: {}, expected_baseline: null }));
   if (s.noindex) out.push(mk(CHECKS.noindex_page, p, "This page tells Google not to list it. It will not appear in search results at all, whatever else is fixed.", `noindex found in ${/noindex/i.test(s.x_robots_tag ?? "") ? "the X-Robots-Tag header" : "a robots meta tag"}.`, { noindex: true, x_robots_tag: s.x_robots_tag ?? "" }));
