@@ -32,14 +32,3 @@ export function orderActionPlan(findings: PlanInput[]): string[] {
       a.i - b.i)
     .map((x) => x.f.id);
 }
-
-/** The same findings grouped for display. Empty buckets are omitted. */
-export function groupActionPlan(findings: PlanInput[]): { bucket: PlanBucket; ids: string[] }[] {
-  const byId = new Map(findings.map((f) => [f.id, f]));
-  const out = new Map<PlanBucket, string[]>();
-  for (const id of orderActionPlan(findings)) {
-    const b = bucketOf(byId.get(id)!);
-    out.set(b, [...(out.get(b) ?? []), id]);
-  }
-  return PLAN_BUCKETS.filter((b) => out.has(b)).map((bucket) => ({ bucket, ids: out.get(bucket)! }));
-}

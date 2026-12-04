@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import { bucketOf, groupActionPlan, orderActionPlan } from "./actionPlan.ts";
+import { bucketOf, orderActionPlan } from "./actionPlan.ts";
 import { CHECKS } from "./seoRubric.ts";
 
 const f = (check_id: string) => ({ id: check_id, check_id, impact: CHECKS[check_id].impact, effort: CHECKS[check_id].effort });
@@ -21,11 +21,6 @@ Deno.test("buckets: blocker, high impact, quick win, long term", () => {
   assertEquals(bucketOf(f("perf_lcp")), "high_impact");
   assertEquals(bucketOf(f("missing_date")), "quick_wins");
   assertEquals(bucketOf(f("thin_content")), "long_term");
-});
-
-Deno.test("grouping keeps bucket order and drops empty buckets", () => {
-  const g = groupActionPlan([f("thin_content"), f("noindex_page"), f("missing_date")]);
-  assertEquals(g.map((x) => x.bucket), ["fix_first", "quick_wins", "long_term"]);
 });
 
 Deno.test("ties keep input order", () => {
