@@ -25,38 +25,23 @@ import {
 } from "@/components/ui/table";
 
 const comparisonFeatures = [
-  { category: "Website & Conversion", features: [
-    { name: "Website Conversion Tune-Up", foundation: true, growth: true, transformation: true },
-    { name: "Landing Page Pack (3-5 pages)", foundation: false, growth: true, transformation: true },
+  { category: "Website", features: [
+    { name: "Website Conversion Tune-Up", foundation: true, growth: true, transformation: false },
+    { name: "Landing Page Pack (3-5 pages)", foundation: false, growth: true, transformation: false },
     { name: "Full Website Rebuild", foundation: false, growth: false, transformation: true },
+    { name: "Ongoing Website Management", foundation: false, growth: false, transformation: true },
   ]},
-  { category: "SEO & Visibility", features: [
-    { name: "Local Visibility Upgrade", foundation: true, growth: true, transformation: true },
-    { name: "Basic SEO Cleanup", foundation: true, growth: true, transformation: true },
-    { name: "Monthly SEO Optimization", foundation: false, growth: true, transformation: true },
-    { name: "Advanced SEO Program", foundation: false, growth: false, transformation: true },
-    { name: "Quarterly SEO Tuning", foundation: true, growth: true, transformation: true },
+  { category: "Search & Visibility", features: [
+    { name: "SEO Work", foundation: true, growth: true, transformation: true },
+    { name: "Monthly Google Business Profile Posts", foundation: true, growth: true, transformation: true },
   ]},
-  { category: "Content & Marketing", features: [
-    { name: "Monthly GBP Posts", foundation: true, growth: true, transformation: true },
-    { name: "Blog Articles", foundation: "1/month", growth: "2/month", transformation: "4/month" },
-    { name: "Lead Magnet Development", foundation: false, growth: false, transformation: true },
+  { category: "Leads & Social", features: [
+    { name: "Lead Outreach", foundation: false, growth: true, transformation: true },
+    { name: "Email Follow-Up", foundation: false, growth: true, transformation: true },
+    { name: "Social Posting (Instagram, Facebook, LinkedIn, X)", foundation: false, growth: true, transformation: true },
   ]},
-  { category: "Automation & CRM", features: [
-    { name: "Review Generation Setup", foundation: true, growth: true, transformation: true },
-    { name: "Email & SMS Automation", foundation: false, growth: true, transformation: true },
-    { name: "CRM Pipeline Optimization", foundation: false, growth: true, transformation: true },
-    { name: "Full Funnel Buildout", foundation: false, growth: false, transformation: true },
-  ]},
-  { category: "Advertising & Retargeting", features: [
-    { name: "Retargeting Ads Setup", foundation: false, growth: true, transformation: true },
-    { name: "Sales Enablement System", foundation: false, growth: false, transformation: true },
-  ]},
-  { category: "Analytics & Support", features: [
-    { name: "Analytics & KPI Setup", foundation: true, growth: true, transformation: true },
-    { name: "Full Analytics Suite", foundation: false, growth: false, transformation: true },
-    { name: "Monthly Strategy Call", foundation: false, growth: true, transformation: true },
-    { name: "Retention Engine Setup", foundation: false, growth: false, transformation: true },
+  { category: "Analytics", features: [
+    { name: "Google Analytics Setup", foundation: true, growth: true, transformation: true },
   ]},
 ];
 const plans = [
@@ -70,14 +55,10 @@ const plans = [
     scoreRange: "65-100",
     icon: Zap,
     features: [
-      "Website Conversion Tune-Up",
-      "Local Visibility Upgrade",
-      "Basic SEO Cleanup",
-      "Review Generation Setup",
-      "Analytics & KPI Setup",
       "Monthly Google Business Profile Posts",
-      "1 Blog Article/Month",
-      "Quarterly SEO Tuning",
+      "SEO Work",
+      "Google Analytics Setup",
+      "Website Conversion Tune-Up",
     ],
     cta: "Get Started",
     popular: false,
@@ -92,14 +73,11 @@ const plans = [
     scoreRange: "40-64",
     icon: Star,
     features: [
-      "Everything in Level I",
+      "Everything in Foundation",
       "Landing Page Pack (3-5 pages)",
-      "Email & SMS Automation",
-      "Retargeting Ads Setup",
-      "CRM Pipeline Optimization",
-      "2 Blogs/Month",
-      "Monthly SEO Optimization",
-      "Monthly Strategy Call",
+      "Lead Outreach",
+      "Email Follow-Up",
+      "Social Posting (Instagram, Facebook, LinkedIn, X)",
     ],
     cta: "Get Started",
     popular: true,
@@ -114,14 +92,9 @@ const plans = [
     scoreRange: "0-39",
     icon: Crown,
     features: [
-      "Everything in Level II",
+      "Everything in Growth (the rebuild replaces the tune-up and landing pages)",
       "Full Website Rebuild",
-      "Advanced SEO Program",
-      "Lead Magnet Development",
-      "Full Funnel Buildout",
-      "Sales Enablement System",
-      "Retention Engine Setup",
-      "Full Analytics Suite",
+      "Ongoing Website Management",
     ],
     cta: "Get Started",
     popular: false,
