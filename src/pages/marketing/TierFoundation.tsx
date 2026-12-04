@@ -18,44 +18,24 @@ const heroImages = [
 
 const features = [
   {
-    icon: Target,
-    title: "Website Conversion Tune-Up",
-    description: "Optimize your website's user experience and conversion paths to turn more visitors into leads.",
+    icon: Calendar,
+    title: "Monthly Google Business Profile Posts",
+    description: "Regular posts keep your Google Business Profile active so nearby customers find you.",
   },
   {
     icon: Search,
-    title: "Local Visibility Upgrade",
-    description: "Enhance your presence in local search results and Google Maps to capture nearby customers.",
-  },
-  {
-    icon: FileText,
-    title: "Basic SEO Cleanup",
-    description: "Fix technical SEO issues, optimize meta tags, and improve your search engine rankings.",
-  },
-  {
-    icon: Star,
-    title: "Review Generation Setup",
-    description: "Implement automated review request workflows to build your online reputation.",
+    title: "SEO Work",
+    description: "Ongoing work on your site and listings to help you show up in search.",
   },
   {
     icon: BarChart3,
-    title: "Analytics & KPI Setup",
-    description: "Track what matters with proper analytics configuration and custom dashboards.",
+    title: "Google Analytics Setup",
+    description: "Google Analytics configured so you can see where your leads come from.",
   },
   {
-    icon: Calendar,
-    title: "Monthly GBP Posts",
-    description: "Keep your Google Business Profile active with regular, engaging content.",
-  },
-  {
-    icon: MessageSquare,
-    title: "1 Blog Article/Month",
-    description: "Fresh, SEO-optimized content to keep your website relevant and ranking.",
-  },
-  {
-    icon: Search,
-    title: "Quarterly SEO Tuning",
-    description: "Regular optimization updates to maintain and improve your search visibility.",
+    icon: Target,
+    title: "Website Conversion Tune-Up",
+    description: "Improvements to your existing website so more visitors become leads.",
   },
 ];
 
@@ -63,7 +43,7 @@ export default function TierFoundation() {
   useSeo({
     title: "SYSTEM Foundation | Orange Door Marketing",
     description:
-      "The SYSTEM Foundation level: we tune up your website, local visibility, SEO and analytics for one monthly fee.",
+      "The SYSTEM Foundation level: Google Business Profile posts, SEO work, Google Analytics setup and a website conversion tune-up for one monthly fee.",
     path: "/pricing/foundation",
   });
   const [currentImage, setCurrentImage] = useState(0);
