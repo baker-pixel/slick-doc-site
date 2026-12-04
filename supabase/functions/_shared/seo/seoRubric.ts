@@ -29,6 +29,8 @@ export interface CheckDef {
   scope?: "site";
   /** Maps to apply-fix-to-wordpress field types when wp_applyable. */
   fixType?: string;
+  /** True when the problem stops Google indexing or reaching the page at all. Goes first in the action plan. */
+  blocksIndexing?: true;
 }
 
 // The catalog. Objective, signal-driven checks -- each fires deterministically
@@ -58,12 +60,12 @@ export const CHECKS: Record<string, CheckDef> = {
   missing_author:       { id: "missing_author", category: "content", title: "Article has no named author", severity: "warning", impact: 2, effort: 2, wp_applyable: false },
   perf_not_measured:    { id: "perf_not_measured", category: "performance", title: "Performance not measured", severity: "warning", impact: 1, effort: 1, wp_applyable: false },
   // ── Crawl health (v3). Deterministic; fixes are manual, so none are wp_applyable. ──
-  page_error:           { id: "page_error", category: "technical", title: "Page returns an error", severity: "critical", impact: 5, effort: 3, wp_applyable: false },
-  noindex_page:         { id: "noindex_page", category: "technical", title: "Page is blocked from Google (noindex)", severity: "critical", impact: 5, effort: 1, wp_applyable: false },
+  page_error:           { id: "page_error", category: "technical", title: "Page returns an error", severity: "critical", impact: 5, effort: 3, wp_applyable: false, blocksIndexing: true },
+  noindex_page:         { id: "noindex_page", category: "technical", title: "Page is blocked from Google (noindex)", severity: "critical", impact: 5, effort: 1, wp_applyable: false, blocksIndexing: true },
   canonical_mismatch:   { id: "canonical_mismatch", category: "technical", title: "Canonical points to a different page", severity: "warning", impact: 3, effort: 2, wp_applyable: false },
   redirect_chain:       { id: "redirect_chain", category: "technical", title: "Redirect chain or loop", severity: "warning", impact: 2, effort: 2, wp_applyable: false },
   mixed_content:        { id: "mixed_content", category: "technical", title: "Insecure (http) files on a secure page", severity: "warning", impact: 3, effort: 2, wp_applyable: false },
-  http_not_redirected:  { id: "http_not_redirected", category: "technical", title: "Site does not force HTTPS", severity: "critical", impact: 4, effort: 2, wp_applyable: false, scope: "site" },
+  http_not_redirected:  { id: "http_not_redirected", category: "technical", title: "Site does not force HTTPS", severity: "critical", impact: 4, effort: 2, wp_applyable: false, scope: "site", blocksIndexing: true },
   host_split:           { id: "host_split", category: "technical", title: "www and non-www both load as separate sites", severity: "warning", impact: 3, effort: 2, wp_applyable: false, scope: "site" },
   sitemap_missing:      { id: "sitemap_missing", category: "technical", title: "No XML sitemap found", severity: "warning", impact: 3, effort: 2, wp_applyable: false, scope: "site" },
   sitemap_bad_urls:     { id: "sitemap_bad_urls", category: "technical", title: "Sitemap lists pages Google can't use", severity: "warning", impact: 3, effort: 2, wp_applyable: false, scope: "site" },

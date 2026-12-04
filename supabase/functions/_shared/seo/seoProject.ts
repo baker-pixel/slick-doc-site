@@ -7,6 +7,8 @@
 // milestone to completed; a check still present stays open; a new check is
 // added. Progress = completed ÷ total milestones.
 
+import { orderActionPlan } from "./actionPlan.ts";
+
 // Informational findings aren't actionable, so they never become plan items.
 const NON_ACTIONABLE = new Set(["perf_not_measured", "render_required"]);
 
@@ -41,7 +43,9 @@ export async function upsertSeoProject(supabase: any, clientId: string, audit: A
       f.pages.forEach((p) => cur.pages.add(p));
     }
   }
-  const planItems = [...byCheck.values()].sort((a, b) => (b.impact / b.effort) - (a.impact / a.effort));
+  const merged = [...byCheck.values()];
+  const rank = new Map(orderActionPlan(merged.map((m) => ({ id: m.check_id, ...m }))).map((id, i) => [id, i]));
+  const planItems = merged.sort((a, b) => rank.get(a.check_id)! - rank.get(b.check_id)!);
 
   // Find or create the client's single SEO project.
   const { data: existingProject } = await supabase
