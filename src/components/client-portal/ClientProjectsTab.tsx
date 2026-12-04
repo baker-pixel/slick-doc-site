@@ -470,6 +470,8 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
   const completedCount = projects.filter(p => p.status === 'completed').length;
   const inProgressCount = projects.filter(p => p.status === 'in_progress').length;
   const settingUpCount = projects.filter(p => p.status === 'awaiting_setup').length;
+  const statCount = 2 + (settingUpCount > 0 ? 1 : 0) + (completedCount > 0 ? 1 : 0);
+  const statCols = statCount === 2 ? "grid-cols-2" : statCount === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 lg:grid-cols-4";
   const visibleProjects = showCompleted ? projects : projects.filter(p => p.status !== 'completed');
 
   return (
@@ -497,7 +499,7 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div className={cn("grid gap-4", statCols)}>
         <StatCard label="Your Agents" value={projects.length} icon={Bot} index={0} />
         <StatCard label="Working Now" value={inProgressCount} icon={Rocket} index={1} />
         {settingUpCount > 0 && (
@@ -596,6 +598,8 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
                           ? "Waiting on you: add your website URL under \"Confirm Business Information\" on Home (or Settings → Company Context) — nothing to crawl without it."
                           : blockedOnBusinessInfo
                           ? "Waiting on you: complete \"Confirm Business Information\" on Home (or Settings → Company Context) to get this started."
+                          : project.kind === "seo" && factsByKind.seo
+                          ? agent.tagline // the strip below already shows the score and open fixes
                           : project.description || agent.tagline;
                         return description ? (
                           <p className={cn("text-sm mb-4 line-clamp-2", blocked ? "text-orange-600 dark:text-orange-400 font-medium" : "text-muted-foreground")}>
