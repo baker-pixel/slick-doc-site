@@ -35,10 +35,10 @@ Entities (services, pages, topics, competitors) and edges come in step 2. `subje
 
 1. **Foundation (this change).** `client_claims` + RPCs + `_shared/client/claims.ts`. Additive: nothing reads or
    writes claims yet, and `context_profile` is untouched.
-2. **Adopt.** Route the `context_profile` writers through `patchContextProfile`. Make `refineClientContext` and the
+2. **Adopt.** PARTLY BUILT 2026-12-07: cycle verdicts and client feedback write learnings (`cycleClaims.ts`); website findings are proposed as facts and the client's `verified_facts` / `never_say` are mirrored as active facts and rules (`profileClaims.ts`, run by the weekly refresh, each cycle rollover and after a profile build). Still open: routing the `context_profile` writers through `patchContextProfile`. Route the `context_profile` writers through `patchContextProfile`. Make `refineClientContext` and the
    cycle review record learnings as claims (evidence = bet / content ids). Project verified website claims from
    `company_profile_runs` as `proposed` facts. Call `expire_stale_claims` at cycle rollover.
-3. **Read.** One assembler: `usableClaims` + `claimsToPrompt` into the generation prompts, replacing the direct
+3. **Read.** PARTLY BUILT: rules and preferences are injected into post-copy prompts (`fill-scheduled-content`) and every usable claim joins the planners' `learned`. Facts are not read from claims yet; they reach the generators through `context_profile.verified_facts`, which the claims mirror. One assembler: `usableClaims` + `claimsToPrompt` into the generation prompts, replacing the direct
    `context_profile` reads one engine at a time.
 4. **Entities + edges** from the crawl (`site_pages`) and content, for coverage and dedupe questions.
 5. **Client-visible "what we know about you"** with accept / edit / delete.

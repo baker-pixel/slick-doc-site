@@ -15,6 +15,7 @@ import { buildCommitments, buildRationale } from "../_shared/client/cyclePlan.ts
 import { readGoalMetrics } from "../_shared/client/goalMetrics.ts";
 import { claimLines, claimsFromFeedback, claimsFromVerdicts, recordCycleClaims } from "../_shared/client/cycleClaims.ts";
 import { usableClaims } from "../_shared/client/claims.ts";
+import { syncProfileClaims } from "../_shared/client/profileClaims.ts";
 import { sendFirstCycleReadyEmail } from "../_shared/client/cycleEmail.ts";
 import { collectRecentTopics } from "../_shared/social/topicLedger.ts";
 import {
@@ -189,6 +190,7 @@ async function rolloverClient(
       const prior = Array.isArray(closedPlan?.plan?.review?.bets) ? closedPlan.plan.review.bets : [];
       await recordCycleClaims(supabase, clientId, claimsFromVerdicts(review, prior, review.reviewed_cycle_no));
     }
+    await syncProfileClaims(supabase, clientId, cycle.cycle_no).catch((e) => console.error(`start-client-cycle: profile claims sync failed for ${clientId}:`, e));
     await supabase.rpc("expire_stale_claims", { p_client: clientId, p_current_cycle: cycle.cycle_no });
     learned = [...baseLearned, ...claimLines(await usableClaims(supabase, clientId, ["rule", "preference", "learning"]), baseLearned)];
   } catch (e) {

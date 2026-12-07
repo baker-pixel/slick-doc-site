@@ -8,6 +8,7 @@ import { loadProfileRows } from "../_shared/seo/crawler/supabaseStore.ts";
 import { buildCorpus, contentHash } from "../_shared/client/profile/corpus.ts";
 import { runProfileAgent, type AgentDeps } from "../_shared/client/profile/agent.ts";
 import { planWrite, hasSuggestions } from "../_shared/client/profile/merge.ts";
+import { syncProfileClaims } from "../_shared/client/profileClaims.ts";
 
 // Builds the company profile from the stored crawl: what the business does, for whom, where, and the facts the
 // website states. A tool-using agent reads the pages; every claim must carry a quote that is really on the page
@@ -90,6 +91,9 @@ serve(async (req) => {
       note: result.path === "fallback" ? `Built from the site's own markup only (${result.error ?? "the AI step was unavailable"}).` : null,
       finished_at: new Date().toISOString(),
     }).eq("id", runId);
+
+    // Offer the verified website findings as proposed claims; never blocks the profile run.
+    await syncProfileClaims(supabase, clientId).catch((e) => console.error("[build-company-profile] claims sync failed:", e));
 
     return jsonResponse({ ok: true, run_id: runId, path: result.path, filled, suggestions: hasSuggestions(plan.suggestions), dropped: result.dropped.length, tool_calls: result.toolCalls });
   } catch (err) {

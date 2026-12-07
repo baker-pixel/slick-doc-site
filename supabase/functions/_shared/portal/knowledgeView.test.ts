@@ -36,3 +36,17 @@ Deno.test("pending website findings are counted across fields", () => {
   assertEquals(pendingSuggestions({ context_profile: { website_suggestions: { services: [{}, {}], industry: [{}], location: undefined } } }), 3);
   assertEquals(pendingSuggestions({}), 0);
 });
+
+Deno.test("a fact or never-say word held both in the profile and as a claim is listed once", () => {
+  const s = buildKnowledge(
+    { context_profile: { verified_facts: ["Family owned"], never_say: ["cheap"] } },
+    [
+      { kind: "fact", value: "Family owned", source_type: "website", quote: "We are family owned", source_ref: "https://x.com", status: "active" },
+      { kind: "rule", value: "Never say: cheap", source_type: "owner", status: "active" },
+    ],
+  );
+  const all = s.flatMap((x) => x.items.map((i) => i.text));
+  assertEquals(all.filter((t) => /family owned/i.test(t)).length, 1);
+  assertEquals(all.filter((t) => /never say: cheap/i.test(t)).length, 1);
+  assertEquals(s.find((x) => x.id === "business")!.items[0].quote, "We are family owned"); // the copy that is kept carries the evidence
+});
