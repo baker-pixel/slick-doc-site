@@ -8,6 +8,7 @@ import { useCycleList, useCycleMetrics, type CycleListItem, type CycleMetrics, t
 import { fmtNum } from "@/lib/analyticsInsights";
 import { MIN_EVENTS, compare, cycleDay, fmtRate, perDay, sampleLabel, type Trend } from "@/lib/cycleView";
 import { ChannelCard } from "./ChannelCard";
+import { CommitmentsCard } from "./CommitmentsCard";
 import { GoalCard } from "./GoalCard";
 import { ReviewCard } from "./ReviewCard";
 import { WhatWeDid } from "./WhatWeDid";
@@ -179,6 +180,15 @@ export function CycleOverview({ clientAccountId }: { clientAccountId: string }) 
               <h3 className="mb-3 text-sm font-semibold">Your goals</h3>
               <div className={`grid grid-cols-1 gap-4 ${goals.length > 1 ? "lg:grid-cols-2" : ""}`}>{goals.map((g) => <GoalCard key={`${g.engine}-${g.metric}`} goal={g} closed={selected.status !== "active"} />)}</div>
             </div>
+          )}
+          {selected.plan?.version === 2 && (
+            <CommitmentsCard
+              commitments={selected.plan.commitments ?? []}
+              delivery={selected.digest?.delivery ?? null}
+              window={m.current}
+              rationale={selected.plan.rationale?.summary}
+              closed={selected.status !== "active"}
+            />
           )}
           <div>
             <h3 className="mb-3 text-sm font-semibold">Results this cycle</h3>

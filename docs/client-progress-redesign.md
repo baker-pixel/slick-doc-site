@@ -1,6 +1,6 @@
 # Client progress and cycle strategy (replacing "projects")
 
-Status: spec, 2026-12-07. Nothing here is built. Companion to `client-knowledge.md` (claims).
+Status: 2026-12-07. Phases 1-4 built, phase 5 partly (see the table). Companion to `client-knowledge.md` (claims).
 
 ## Why
 
@@ -94,10 +94,10 @@ LEARN: verdicts and human edits -> claims (client-knowledge.md) -> next PLAN rea
 |---|---|---|---|
 | 0 | Investigate the 51 failed posts (cause by platform and client) | none | cause known, fix scoped |
 | 1 | Goals: proposed from measured numbers + tier plan (deterministic, no model: targets come from baselines with fixed caps, each with its evidence); admin confirms in the client view; metric registry. BUILT, see `client-goals` | adds rows only; proposals are invisible to clients and to every reader (they filter `status = 'active'`) | every active client has a confirmed goal whose metric reads a real value |
-| 2 | Plan v2 + close v2: commitments, rationale, delivery, goal_progress | plan JSON gains keys; old readers ignore them | every closed cycle has computed `delivery` |
-| 3 | Bet verdicts and human edits -> claims | learnings gain evidence | a learning cites its bet / content ids |
-| 4 | Client Progress view; retire % cards | portal UI | client can see goal trend + last cycle delivery |
-| 5 | Rename internal concepts (SEO milestones -> fix list); stop auto-creating generic project rows | internal | no code reads project % for the client |
+| 2 | Plan v2 + close v2: commitments, rationale, delivery, goal_progress. BUILT (`cyclePlan.ts`); applies to cycles opened after deploy | plan JSON gains keys; old readers ignore them | every closed cycle has computed `delivery` |
+| 3 | Bet verdicts and client feedback -> claims. BUILT (`cycleClaims.ts`); verdict claims only in live review mode; usable learnings (2+ cycles of evidence) join `learned` | learnings gain evidence | a learning cites its bet / content ids |
+| 4 | Client Progress view; retire % cards. BUILT: commitments/delivery card on the existing cycle page, goals read the registry value, % bars removed from the agent cards | portal UI | client can see goal trend + last cycle delivery |
+| 5 | Rename internal concepts (SEO milestones -> fix list); stop auto-creating generic project rows. PARTLY: no client surface reads project % any more. Project rows are still created, on purpose: the Agent cards, social pillars and the SEO fix list are built from them, and the prospect row is only a funnel mirror whose card would disappear. Removing them needs the cards rebuilt from engine data first | internal | no code reads project % for the client |
 
 Each phase ships on its own and is reversible. Phases 1-3 are invisible to clients, so they are safe during the MVP
 test window (the freeze covers the client-portal surface; phase 4 is the one that touches it and waits).

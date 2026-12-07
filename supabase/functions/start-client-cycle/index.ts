@@ -13,6 +13,8 @@ import { recordOutcome } from "../_shared/client/outcomes.ts";
 import { runCycleReview, type Review } from "../_shared/client/cycleReview.ts";
 import { buildCommitments, buildRationale } from "../_shared/client/cyclePlan.ts";
 import { readGoalMetrics } from "../_shared/client/goalMetrics.ts";
+import { claimLines, claimsFromFeedback, claimsFromVerdicts, recordCycleClaims } from "../_shared/client/cycleClaims.ts";
+import { usableClaims } from "../_shared/client/claims.ts";
 import { sendFirstCycleReadyEmail } from "../_shared/client/cycleEmail.ts";
 import { collectRecentTopics } from "../_shared/social/topicLedger.ts";
 import {
@@ -146,6 +148,7 @@ async function rolloverClient(
       previousDigest = await closeCycle(supabase, prev);
       previousCycle = { cycle_no: prev.cycle_no, digest: previousDigest };
       await recordCycleOutcomes(supabase, clientId, prev, previousDigest);
+      await recordCycleClaims(supabase, clientId, claimsFromFeedback(previousDigest.social?.rejection_reasons, prev.cycle_no));
     } catch (e) {
       console.error(`start-client-cycle: closing cycle ${prev.id} failed:`, e);
     }
@@ -173,7 +176,24 @@ async function rolloverClient(
     console.error(`start-client-cycle: cycle review failed for ${clientId}:`, e);
   }
   if (review) startedPlan.review = review;
-  const learned: string[] = [...(previousDigest?.learned ?? []), ...(review?.mode === "live" ? review.lines : [])];
+  const baseLearned: string[] = [...(previousDigest?.learned ?? []), ...(review?.mode === "live" ? review.lines : [])];
+
+  // 1b'. What the review concluded becomes claims (live mode only), stale learnings expire, and the
+  // learnings that now have enough evidence join `learned`, which the planners already read. All
+  // best-effort: claims never block planning, and re-recording the same cycle adds no evidence.
+  let learned = baseLearned;
+  try {
+    if (review) {
+      const { data: closedPlan } = await supabase.from("client_cycles").select("plan")
+        .eq("client_account_id", clientId).eq("cycle_no", review.reviewed_cycle_no).maybeSingle();
+      const prior = Array.isArray(closedPlan?.plan?.review?.bets) ? closedPlan.plan.review.bets : [];
+      await recordCycleClaims(supabase, clientId, claimsFromVerdicts(review, prior, review.reviewed_cycle_no));
+    }
+    await supabase.rpc("expire_stale_claims", { p_client: clientId, p_current_cycle: cycle.cycle_no });
+    learned = [...baseLearned, ...claimLines(await usableClaims(supabase, clientId, ["rule", "preference", "learning"]), baseLearned)];
+  } catch (e) {
+    console.error(`start-client-cycle: claims step failed for ${clientId}:`, e);
+  }
 
   // 1c. Plan v2: what this cycle commits to, and why. Built once and kept across resumes so a retried run
   // does not change its own promises. A failure here never blocks planning (the cycle just has no commitments).
