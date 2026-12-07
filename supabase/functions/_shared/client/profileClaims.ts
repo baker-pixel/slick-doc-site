@@ -19,6 +19,10 @@ const MAX = 600;
 /** Same normalisation as the table's value_key, so "same wording" means the same thing here and there. */
 export const norm = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 const clip = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, MAX);
+/** `never_say` holds both words to avoid ("cheap") and whole instructions ("Always shorten posts"). An instruction is kept
+ * as written; only a bare word or phrase gets the "Never say:" prefix, so an instruction is never inverted. */
+const IMPERATIVE = /^(always|never|do not|don't|dont|avoid|use|write|make|keep|include|mention|stop|ensure|only)\b/i;
+export const ruleText = (entry: string): string => (IMPERATIVE.test(entry.trim()) ? entry.trim() : `Never say: ${entry.trim()}`);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(clip).filter(Boolean) : []);
 
 /**
@@ -29,7 +33,7 @@ export function planProfileSync(input: { verifiedFacts: unknown; neverSay: unkno
   const verified = strings(input.verifiedFacts);
   const never = strings(input.neverSay);
   const verifiedSet = new Set(verified.map(norm));
-  const neverSet = new Set(never.map((n) => norm(`Never say: ${n}`)));
+  const neverSet = new Set(never.map((n) => norm(ruleText(n))));
   const byKind = (kind: string) => input.held.filter((h) => h.kind === kind);
   const facts = byKind("fact"), rules = byKind("rule");
   const has = (list: HeldClaim[], value: string, statuses?: string[]) =>
@@ -65,7 +69,7 @@ export function planProfileSync(input: { verifiedFacts: unknown; neverSay: unkno
 
   // Never-say words are standing rules.
   for (const n of never) {
-    const value = `Never say: ${n}`;
+    const value = ruleText(n);
     if (has(rules, value, ["active"])) continue;
     record.push({ kind: "rule", ...RULE, value, source: "owner", confidence: "high", status: "active", data: { mirrors: "never_say" }, cycleNo: input.cycleNo });
   }
