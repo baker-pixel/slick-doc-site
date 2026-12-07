@@ -4,7 +4,8 @@
 // channel's results, into this cycle's plan for each channel. It adds no bet system and no switch of its own.
 //
 // Two parts, kept apart on purpose:
-//   - the channel split is arithmetic (channelWeights): explainable, tested, no model involved;
+//   - the recommended split of posts is arithmetic (channelShares): explainable, tested, no model involved;
+//     it is only a recommendation: the strategist never writes a channel split (see socialBrief.ts);
 //   - the wording of each channel's role, themes and format is written by a model
 //     (writeStrategistBrief) and then checked: it may not state a figure that is not in the evidence.
 import { callAIJson, MODELS } from "../ai/ai.ts";

@@ -322,17 +322,17 @@ async function planSteps(
       : { status: "error", detail: "strategy generation failed" };
   });
 
-  // The strategist: acts on what the review above concluded. It follows the review's own setting (off / shadow /
-  // live) and never blocks planning: a failure here leaves the cycle on the client's own channel split.
+  // The strategist: acts on what the review above concluded, once per cycle. It follows the review's own setting
+  // (off / shadow / live), writes only the cycle's brief (never the channel split) and never blocks planning.
   await run("social_brief", async () => {
     if (!hasBusinessContext(client)) return notReady("business context incomplete");
     try {
       const out = await buildSocialBrief(supabase, clientId, { apply: true, learned });
-      if ("error" in out) return { status: "skipped", detail: out.error };
-      return { status: "ok", detail: out.brief.live ? (out.split === "snapshot" ? "live: channel split set from the brief" : `live: ${out.split}`) : "shadow: brief stored, not used" };
+      if ("error" in out) return out.error.startsWith("this cycle already") ? { status: "ok", detail: "brief already built this cycle" } : { status: "skipped", detail: out.error };
+      return { status: "ok", detail: out.brief.live ? "live: captions use the brief" : "shadow: brief stored, not used" };
     } catch (e) {
       console.error(`start-client-cycle: social brief failed for ${clientId}:`, e);
-      return { status: "skipped", detail: "brief failed; the client's own split is used" };
+      return { status: "skipped", detail: "brief failed; captions are written without it" };
     }
   });
 

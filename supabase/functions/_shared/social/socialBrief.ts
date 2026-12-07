@@ -1,13 +1,16 @@
 // deno-lint-ignore-file no-explicit-any
 // The strategist's step in the cycle loop. After a cycle closes, the cycle review judges it and proposes bets
 // (_shared/client/cycleReview.ts); this reads that review, what the client told us (claims) and each channel's
-// results, and writes the plan for the new cycle: a brief per channel and, where the client has not chosen their
-// own, the split of posts between channels.
+// results, and writes ONE thing: the brief for the new cycle (client_cycles.social_brief): each channel's role,
+// themes and format, plus a recommended split of posts.
 //
-// It has no switch of its own: it follows the review's setting (admin_settings cycle_review, per client):
+// It writes nothing else. The split of posts between channels belongs to the channel plan (client_channel_plan,
+// saved by save-channel-plan, snapshotted per cycle by the scheduler); the strategist only recommends, and an admin
+// applies a recommendation through save-channel-plan. It has no switch of its own: it follows the review's setting
+// (admin_settings cycle_review, per client):
 //   off     nothing is built
-//   shadow  the brief is built and stored on the cycle for inspection; captions and the split ignore it
-//   live    captions get each channel's line, and the cycle's split is set from it
+//   shadow  the brief is built and stored for inspection; captions ignore it
+//   live    captions get each channel's line
 import { tierPolicy } from "../billing/tierPolicy.ts";
 import { allocateCounts, windowQuota } from "./channelPlan.ts";
 import { usableClaims } from "../client/claims.ts";
@@ -22,8 +25,6 @@ const KNOWN = ["facebook", "instagram", "linkedin", "twitter"];
 
 export interface BuildResult {
   brief: SocialBrief;
-  /** snapshot = split written to the cycle; kept_client_split / already_set = left alone; none = no split change. */
-  split: "snapshot" | "kept_client_split" | "already_set" | "none";
   cycleId: string | null;
 }
 
@@ -44,14 +45,15 @@ export async function gatherEvidence(supabase: any, clientId: string, platforms:
 }
 
 /**
- * Builds the brief for the client's current cycle. `apply` saves it (and, in live mode, sets the split);
- * without it the brief is only returned, whatever the review setting is. Returns an error string when there
- * is nothing to plan or the review setting is off and `apply` was asked for.
+ * Builds the brief for the client's current cycle. `apply` saves it; without it the brief is only returned,
+ * whatever the review setting is. A cycle's brief is built once: a second `apply` is refused unless `rebuild`
+ * is set, so a resumed cycle never changes what it already promised. Returns an error string when there is
+ * nothing to plan, the review is off and `apply` was asked for, or the cycle already has its brief.
  */
 export async function buildSocialBrief(
   supabase: any,
   clientId: string,
-  opts: { apply: boolean; learned?: string[] },
+  opts: { apply: boolean; learned?: string[]; rebuild?: boolean },
 ): Promise<BuildResult | { error: string }> {
   const mode = await reviewMode(supabase, clientId);
   if (opts.apply && mode === "off") return { error: "cycle review is off for this client, so the strategist is off too" };
@@ -61,21 +63,21 @@ export async function buildSocialBrief(
   if (!client) return { error: "client not found" };
 
   const { data: cycle } = await supabase.from("client_cycles")
-    .select("id, period_start, period_end, channel_plan, plan")
+    .select("id, period_start, period_end, plan, social_brief")
     .eq("client_account_id", clientId).in("status", ["planning", "active"])
     .order("period_end", { ascending: false }).limit(1).maybeSingle();
 
+  if (opts.apply && cycle?.social_brief && !opts.rebuild) return { error: "this cycle already has its brief (pass rebuild to replace it)" };
+
   // Only channels the client chose and has connected: the scheduler skips the rest and never redistributes.
   const { data: planRows } = await supabase.from("client_channel_plan")
-    .select("platform, weight").eq("client_account_id", clientId).eq("active", true);
+    .select("platform").eq("client_account_id", clientId).eq("active", true);
   const { data: connectedRows } = await supabase.from("client_postforme_accounts")
     .select("platform").eq("client_id", clientId).eq("status", "connected");
   const connected = new Set((connectedRows ?? []).map((r: any) => r.platform));
   const chosen = (planRows ?? []).filter((r: any) => KNOWN.includes(r.platform) && connected.has(r.platform));
   const platforms = chosen.map((r: any) => r.platform as string);
   if (platforms.length === 0) return { error: "no active, connected channels to plan" };
-  // Weights the client changed away from the equal default are their choice: the strategist leaves the split alone.
-  const clientChoseSplit = new Set(chosen.map((r: any) => r.weight)).size > 1;
 
   const evidence = await gatherEvidence(supabase, clientId, platforms);
   const shares = channelShares(evidence);
@@ -120,25 +122,21 @@ export async function buildSocialBrief(
     basis: { window_days: WINDOW_DAYS, quota, counts, weights },
   };
 
-  if (!opts.apply || !cycle) return { brief, split: "none", cycleId: cycle?.id ?? null };
-  await supabase.from("client_cycles").update({ social_brief: brief }).eq("id", cycle.id);
-
-  if (mode !== "live") return { brief, split: "none", cycleId: cycle.id };
-  if (clientChoseSplit) return { brief, split: "kept_client_split", cycleId: cycle.id };
-  if (cycle.channel_plan) return { brief, split: "already_set", cycleId: cycle.id };
-  // Same shape the scheduler writes (auto-schedule-content planRowsForClient), only when nothing is fixed yet.
-  const { error } = await supabase.from("client_cycles")
-    .update({ channel_plan: { quota, counts, weights, snapshotted_at: new Date().toISOString(), source: "strategist" } })
-    .eq("id", cycle.id).is("channel_plan", null);
-  if (error) return { error: `could not set the channel split: ${error.message}` };
-  return { brief, split: "snapshot", cycleId: cycle.id };
+  if (opts.apply && cycle) await supabase.from("client_cycles").update({ social_brief: brief }).eq("id", cycle.id);
+  return { brief, cycleId: cycle?.id ?? null };
 }
 
-/** One line for a post's prompt: what this channel is for this cycle. Empty unless the brief is live and covers the channel. */
-export function channelBriefLine(brief: SocialBrief | null | undefined, platform: string): string {
+/**
+ * One line for a post's prompt: what this channel is for this cycle. Empty unless the brief is live and covers the
+ * channel. Themes are kept only while they are still current pillars (pillars can be regenerated mid-cycle by the
+ * context refresh), and the review's bets are not repeated here: in live mode they already shaped the pillars
+ * through `learned`.
+ */
+export function channelBriefLine(brief: SocialBrief | null | undefined, platform: string, currentPillars?: string[]): string {
   if (!brief?.live) return "";
   const p = brief.platforms?.find((x) => x.platform === platform);
   if (!p || !p.role) return "";
-  const bet = brief.bets?.[0];
-  return `${p.role} Themes this cycle: ${p.themes.join("; ")}. Format: ${p.format}${bet ? ` This cycle's bet (from the review): ${bet.change}` : ""}`;
+  const have = currentPillars?.map((n) => n.toLowerCase());
+  const themes = have ? p.themes.filter((t) => have.some((n) => n.includes(t.toLowerCase()) || t.toLowerCase().includes(n))) : p.themes;
+  return `${p.role}${themes.length ? ` Themes this cycle: ${themes.join("; ")}.` : ""} Format: ${p.format}`;
 }

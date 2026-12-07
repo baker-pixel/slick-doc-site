@@ -340,7 +340,7 @@ serve(async (req) => {
         }
         const rot: Rotation = {
           index: postsBefore ?? 0,
-          channelBrief: channelBriefLine(briefByClient[slot.client_account_id], slot.platform),
+          channelBrief: channelBriefLine(briefByClient[slot.client_account_id], slot.platform, pillarList.map((p) => p.name)),
           format,
           brief,
           recentOpenings: isSocialPost ? recentOpenings : [],

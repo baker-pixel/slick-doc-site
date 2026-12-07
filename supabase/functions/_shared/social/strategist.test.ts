@@ -76,15 +76,28 @@ Deno.test("the fallback brief names a main channel and says only what the number
   assert(fb.byPlatform.facebook.role.startsWith("Supporting"));
   assertEquals(fb.byPlatform.linkedin.themes, ["Team dynamics"]);
 });
-Deno.test("a shadow brief never reaches a caption; a live one carries the channel's job and the review's bet", () => {
+Deno.test("a shadow brief never reaches a caption; a live one carries the channel's job, not the review's bet", () => {
   const brief = {
     version: 1 as const, generated_at: "2026-12-08T00:00:00Z", live: false, summary: "",
-    platforms: [{ platform: "linkedin", share: 0.55, posts: 7, role: "Main channel.", themes: ["Team dynamics"], format: "Short text post.", evidence: "" }],
+    platforms: [{ platform: "linkedin", share: 0.55, posts: 7, role: "Main channel.", themes: ["Team dynamics", "Debrief practice"], format: "Short text post.", evidence: "" }],
     bets: [{ change: "Open LinkedIn posts with a question", evidence: "x" }],
     basis: { window_days: 56, quota: 12, counts: {}, weights: {} },
   };
   assertEquals(channelBriefLine(brief, "linkedin"), "");
   const live = channelBriefLine({ ...brief, live: true }, "linkedin");
-  assert(live.includes("Main channel.") && live.includes("Team dynamics") && live.includes("Open LinkedIn posts with a question"));
+  assert(live.includes("Main channel.") && live.includes("Team dynamics"));
+  // The bet already shaped the pillars through `learned`; repeating it here would apply it twice.
+  assert(!live.includes("question"));
   assertEquals(channelBriefLine({ ...brief, live: true }, "facebook"), "");
+});
+
+Deno.test("themes that are no longer pillars (regenerated mid-cycle) are dropped from the caption line", () => {
+  const brief = {
+    version: 1 as const, generated_at: "2026-12-08T00:00:00Z", live: true, summary: "",
+    platforms: [{ platform: "linkedin", share: 0.55, posts: 7, role: "Main channel.", themes: ["Team dynamics", "Debrief practice"], format: "Short text post.", evidence: "" }],
+    bets: [], basis: { window_days: 56, quota: 12, counts: {}, weights: {} },
+  };
+  const line = channelBriefLine(brief, "linkedin", ["Team dynamics and trust", "Hiring"]);
+  assert(line.includes("Team dynamics") && !line.includes("Debrief practice"));
+  assert(!channelBriefLine(brief, "linkedin", ["Hiring"]).includes("Themes this cycle"));
 });
