@@ -192,6 +192,8 @@ export interface CreativeImagePrefs {
   image_prefer?: string[];
   /** Concepts of images the client approved: taste examples, never subjects to repeat. */
   image_liked?: string[];
+  /** false turns the branded text layer off for this client (photos are then used as generated). */
+  image_branding?: boolean;
   /** Overrides the per-client colour grade. */
   image_grade?: string;
   /** Colour names work better than hex codes ("deep teal", not "#0F6B6B"). */
@@ -234,6 +236,14 @@ function postSeed(post: ImagePromptPost): string {
   return `${post.title || ""}${post.content || ""}`;
 }
 
+/** Every post image gets the branded text layer unless the client opted out. */
+export function brandingOn(prefs: CreativeImagePrefs | undefined): boolean {
+  return prefs?.image_branding !== false;
+}
+
+export const TEXT_SPACE =
+  "Composition: keep the top 40% of the frame and a band along the bottom calm and uncluttered (soft, low-detail wall, sky, foliage or blurred background), because a headline and a button are added over them afterwards. Put the subject in the middle band and never crop it at the top or bottom edge.";
+
 export function pickImageStyle(
   post: ImagePromptPost,
   prefs: CreativeImagePrefs | undefined,
@@ -247,6 +257,13 @@ export function pickImageStyle(
     ? IMAGE_STYLES.filter((s) => wanted.includes(s.id))
     : IMAGE_STYLES.filter((s) => !s.optIn);
   if (!pool.length) pool = IMAGE_STYLES.filter((s) => !s.optIn);
+
+  // The branded layer prints the headline in the client's own font, so a style that draws its own
+  // title inside the picture would put two headlines on one image.
+  if (brandingOn(prefs)) {
+    const textFree = pool.filter((s) => s.text !== "title");
+    if (textFree.length) pool = textFree;
+  }
 
   // No more than half of a client's recent images should have people in them:
   // once 4 of the last 8 do, draw only from the people-free styles.
@@ -525,6 +542,7 @@ export async function buildCreativeImage(
       ? `Text: render ONLY the short title, once, spelled exactly, large and crisp. Do NOT draw quotation marks around the title. Never repeat the title around a frame or border. ${style.photographic ? "Every other mark on the page is shapes, bars, lines or soft blurred text blocks with no legible labels." : "You may add at most 8 simple chart labels of 1-3 words, large and crisp; leave out any label that would be small."} No other readable words, no logos or watermarks.`
       : `No text of any kind: no letters, numbers, captions, signage, logos or watermarks. Anything that would normally carry text (a screen, page, sign, label, shirt) shows only soft out-of-focus shapes.`,
     ...(never.length ? [`Never show: ${never.join("; ")}.`] : []),
+    ...(brandingOn(prefs) && style.text !== "title" ? [TEXT_SPACE] : []),
   ];
 
   let lines: string[];
