@@ -150,6 +150,11 @@ export function promptColours(dna: BrandDna): string[] {
 
 export interface OverlayCopy { headline: string; cta: string }
 
+// Slogan verbs and filler that make every brand's headline read the same.
+const HYPE = ["transform", "transforming", "unlock", "unleash", "elevate", "empower", "revolutionize", "supercharge", "reimagine", "reimagined", "discover", "potential", "journey", "game-changing"];
+// Words that promise an offer; allowed on the button only when the post itself says them.
+const OFFER = ["free", "trial", "discount", "sale", "off", "guarantee", "guaranteed"];
+
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean);
 
 /**
@@ -176,6 +181,13 @@ export function overlayProblems(copy: OverlayCopy, post: { title?: string | null
   }
   const c = copy.cta.trim();
   if (c && (words(c).length > 4 || c.length > 28)) out.push("button text is longer than 4 words");
+
+  // Slogan verbs say nothing about the post, and an offer word is a claim the post has to make first.
+  for (const w of HYPE) if (new RegExp(`\\b${w}\\b`, "i").test(`${h} ${c}`)) out.push(`uses the hype word "${w}"`);
+  const postText = source.toLowerCase();
+  for (const w of OFFER) {
+    if (new RegExp(`\\b${w}\\b`, "i").test(c) && !new RegExp(`\\b${w}\\b`).test(postText)) out.push(`button promises "${w}" but the post does not`);
+  }
   return out;
 }
 

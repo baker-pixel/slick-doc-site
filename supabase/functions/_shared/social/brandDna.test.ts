@@ -61,7 +61,7 @@ Deno.test("colour names read like a person would say them", () => {
 
 Deno.test("overlay copy: length, numbers, dashes and never-say", () => {
   const post = { title: "Coaching", content: "Our report has 12 pages." };
-  assertEquals(overlayProblems({ headline: "Your report, finally useful", cta: "Try it free" }, post), []);
+  assertEquals(overlayProblems({ headline: "Your report, finally useful", cta: "Read the report" }, post), []);
   assertEquals(overlayProblems({ headline: "Hello", cta: "" }, post).length, 1);
   assertEquals(overlayProblems({ headline: "Boost results by 300% today", cta: "" }, post).length, 1);
   assertEquals(overlayProblems({ headline: "A quick tip, nothing more", cta: "" }, post), []);
@@ -74,4 +74,13 @@ Deno.test("overlay copy: length, numbers, dashes and never-say", () => {
 Deno.test("short headlines run larger, landscape smaller", () => {
   assertEquals(headlineScale("Build your squad", false) > headlineScale("A much longer headline that wraps a lot", false), true);
   assertEquals(headlineScale("Build your squad", true) < headlineScale("Build your squad", false), true);
+});
+
+Deno.test("overlay copy: slogan verbs and invented offers are rejected", () => {
+  const post = { title: "Reports", content: "Managers leave personality reports untouched." };
+  assertEquals(overlayProblems({ headline: "Transform your team's potential", cta: "" }, post).length, 2);
+  assertEquals(overlayProblems({ headline: "Reports nobody reads", cta: "Start your free trial" }, post).length >= 1, true);
+  assertEquals(overlayProblems({ headline: "Reports nobody reads", cta: "Read the guide" }, post), []);
+  // The post itself offers a free trial, so the button may say so.
+  assertEquals(overlayProblems({ headline: "Reports nobody reads", cta: "Start your free trial" }, { content: "Try it with a free trial." }), []);
 });
