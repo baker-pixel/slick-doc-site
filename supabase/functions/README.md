@@ -26,11 +26,11 @@ Shared logic lives in `_shared/`, grouped by the same domains:
 
 **Gap analysis and reports**
 `analyze-website`, `generate-analysis`, `send-gap-report`, `send-resume-link`, `submit-followup`,
-`get-prospect-report`, `send-system-pdf`, `send-report-to-client`, `generate-before-after`
+`get-prospect-report`, `send-system-pdf`, `send-report-to-client`
 
 **SEO, crawling and WordPress**
 `seo-audit`, `seo-reaudit-scan`, `site-crawl`, `process-site-crawl`, `run-ai-visibility-probes`,
-`run-qa-scan`, `apply-qa-fix`, `generate-fix-plan`, `apply-fix-to-wordpress`, `approve-wp-fix`,
+`generate-fix-plan`, `apply-fix-to-wordpress`, `approve-wp-fix`,
 `scan-wordpress-site`, `connect-site`, `disconnect-site`, `prepare-connection`,
 `build-company-profile`, `extract-brand-assets`, `generate-brand-guidelines`
 
@@ -47,7 +47,7 @@ Shared logic lives in `_shared/`, grouped by the same domains:
 `sync-fill-missing-images`, `fill-scheduled-content`, `auto-schedule-content`, `publish-scheduled-content`,
 `regenerate-social-strategy`, `save-channel-plan`, `reconcile-postforme-posts`, `postforme-connect-account`,
 `postforme-disconnect-account`, `postforme-publish-post`, `postforme-set-primary-account`,
-`postforme-sync-accounts`, `postforme-webhook`, `generate-case-study`,
+`postforme-sync-accounts`, `postforme-webhook`,
 `generate-approval-draft`, `handle-approval`, `send-approval-reminders`, `run-ai-batch`
 
 **Client lifecycle and workflow**

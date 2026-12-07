@@ -14,9 +14,8 @@ interface ClientHealth {
   healthScore: number;
   factors: {
     engagement: number;
-    taskCompletion: number;
-    responsiveness: number;
-    meetingAttendance: number;
+    /** null when the client has no tasks: nothing to complete is not 0% complete */
+    taskCompletion: number | null;
   };
   lastActivity: string | null;
   openRequests: number;
@@ -43,29 +42,8 @@ export default function ClientHealthDashboard() {
             .eq("client_account_id", client.id);
           
           const completedTasks = tasks?.filter(t => t.status === "completed").length || 0;
-          const totalTasks = tasks?.length || 1;
-          const taskCompletion = Math.round((completedTasks / totalTasks) * 100);
-
-          // Get message activity (responsiveness)
-          const { data: messages } = await supabase
-            .from("client_messages")
-            .select("created_at, sender_type")
-            .eq("client_account_id", client.id)
-            .order("created_at", { ascending: false })
-            .limit(20);
-          
-          const clientMessages = messages?.filter(m => m.sender_type === "client").length || 0;
-          const responsiveness = Math.min(100, clientMessages * 10);
-
-          // Get meeting attendance
-          const { data: meetings } = await supabase
-            .from("client_meetings")
-            .select("status")
-            .eq("client_account_id", client.id);
-          
-          const completedMeetings = meetings?.filter(m => m.status === "completed").length || 0;
-          const totalMeetings = meetings?.length || 1;
-          const meetingAttendance = Math.round((completedMeetings / totalMeetings) * 100);
+          const totalTasks = tasks?.length || 0;
+          const taskCompletion = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : null;
 
           // Get engagement from activity feed
           const { data: activities } = await supabase
@@ -95,12 +73,11 @@ export default function ClientHealthDashboard() {
             .eq("client_account_id", client.id)
             .eq("status", "pending_review");
 
-          const healthScore = Math.round(
-            (engagement * 0.3) + 
-            (taskCompletion * 0.25) + 
-            (responsiveness * 0.25) + 
-            (meetingAttendance * 0.2)
-          );
+          // Only factors that have data count; the weights are re-based over what is present.
+          const parts: [number, number][] = [[engagement, 0.6]];
+          if (taskCompletion !== null) parts.push([taskCompletion, 0.4]);
+          const weight = parts.reduce((sum, [, w]) => sum + w, 0);
+          const healthScore = Math.round(parts.reduce((sum, [v, w]) => sum + v * w, 0) / weight);
 
           return {
             id: client.id,
@@ -111,8 +88,6 @@ export default function ClientHealthDashboard() {
             factors: {
               engagement,
               taskCompletion,
-              responsiveness,
-              meetingAttendance
             },
             lastActivity,
             openRequests: openRequests || 0,
@@ -233,7 +208,7 @@ export default function ClientHealthDashboard() {
                     </div>
                   </div>
 
-                  <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="flex-1 grid grid-cols-2 gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-muted-foreground">Engagement</span>
@@ -241,27 +216,15 @@ export default function ClientHealthDashboard() {
                       </div>
                       <Progress value={client.factors.engagement} className="h-2" />
                     </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Tasks</span>
-                        <span className={getHealthColor(client.factors.taskCompletion)}>{client.factors.taskCompletion}%</span>
+                    {client.factors.taskCompletion !== null && (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">Tasks</span>
+                          <span className={getHealthColor(client.factors.taskCompletion)}>{client.factors.taskCompletion}%</span>
+                        </div>
+                        <Progress value={client.factors.taskCompletion} className="h-2" />
                       </div>
-                      <Progress value={client.factors.taskCompletion} className="h-2" />
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Response</span>
-                        <span className={getHealthColor(client.factors.responsiveness)}>{client.factors.responsiveness}%</span>
-                      </div>
-                      <Progress value={client.factors.responsiveness} className="h-2" />
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Meetings</span>
-                        <span className={getHealthColor(client.factors.meetingAttendance)}>{client.factors.meetingAttendance}%</span>
-                      </div>
-                      <Progress value={client.factors.meetingAttendance} className="h-2" />
-                    </div>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-4 text-sm text-muted-foreground">

@@ -12,11 +12,9 @@ import {
   ChevronRight,
   Settings,
   Calendar,
-  FileText,
   CreditCard,
   HelpCircle,
   Palette,
-  GraduationCap,
   Share2,
   Search,
   Radar,
@@ -42,11 +40,9 @@ export type PortalTab =
   | "activity"
   | "notifications"
   | "projects"
-  | "messages"
-  | "meetings"
+  | "requests"
   | "approvals"
   | "deliverables"
-  | "documents"
   | "brand"
   | "social"
   | "prospects"
@@ -55,14 +51,12 @@ export type PortalTab =
   | "invoices"
   | "help"
   | "settings"
-  | "learning"
   | "calendar";
 
 export type ClientTier = "foundation" | "growth" | "transformation";
 
 export interface BadgeCounts {
   notifications: number;
-  messages: number;
   approvals: number;
 }
 
@@ -93,7 +87,7 @@ interface NavItemDef {
 const myPortalItems: NavItemDef[] = [
   { id: "activity", label: "Home", icon: Activity },
   { id: "projects", label: "Your Agents", icon: Bot },
-  { id: "messages", label: "Messages", icon: MessageCircle, badgeKey: "messages" },
+  { id: "requests", label: "Requests", icon: MessageCircle },
   { id: "approvals", label: "Approvals", icon: FileCheck, badgeKey: "approvals" },
   { id: "deliverables", label: "Deliverables", icon: Package },
   { id: "calendar", label: "Content Calendar", icon: Calendar },
@@ -109,10 +103,7 @@ const brandToolsItems: NavItemDef[] = [
 
 const supportItems: NavItemDef[] = [
   { id: "notifications", label: "Updates", icon: Bell, badgeKey: "notifications" },
-  { id: "meetings", label: "Meetings", icon: Calendar },
-  { id: "documents", label: "Documents", icon: FileText },
   { id: "invoices", label: "Invoices", icon: CreditCard },
-  { id: "learning", label: "Learning Hub", icon: GraduationCap },
   { id: "help", label: "Help", icon: HelpCircle },
   { id: "settings", label: "Settings", icon: Settings },
 ];

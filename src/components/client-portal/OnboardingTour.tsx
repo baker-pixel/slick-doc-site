@@ -33,10 +33,10 @@ const tourSteps: TourStep[] = [
     icon: Activity,
   },
   {
-    id: "messages",
-    tab: "messages",
-    title: "Messages",
-    description: "Communicate directly with your marketing team. Ask questions, share feedback, or discuss strategy - all in one place.",
+    id: "requests",
+    tab: "requests",
+    title: "Requests",
+    description: "Need something from your marketing team? File a formal request here and track it until it is done.",
     icon: MessageCircle,
   },
   {

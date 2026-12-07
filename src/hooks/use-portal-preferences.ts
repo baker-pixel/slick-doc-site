@@ -16,7 +16,7 @@ const defaultPreferences: PortalPreferences = {
   notify_on_deliverables: true,
   notify_on_invoices: true,
   notify_on_meetings: true,
-  activity_widget_types: ["messages", "approvals", "projects", "deliverables"],
+  activity_widget_types: ["approvals", "projects", "deliverables"],
   show_analytics_summary: true,
   show_quick_actions: true,
 };

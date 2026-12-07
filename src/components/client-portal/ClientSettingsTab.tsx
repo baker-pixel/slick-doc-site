@@ -67,7 +67,7 @@ const defaultPreferences: PortalPreferences = {
   notify_on_invoices: true,
   notify_on_meetings: true,
   weekly_recap_email: true,
-  activity_widget_types: ["messages", "approvals", "projects", "deliverables"],
+  activity_widget_types: ["approvals", "projects", "deliverables"],
   show_analytics_summary: true,
   show_quick_actions: true,
 };
@@ -84,7 +84,6 @@ const accentColors = [
 const landingPageOptions: { id: PortalTab; label: string }[] = [
   { id: "activity", label: "Activity Feed" },
   { id: "projects", label: "Your Agents" },
-  { id: "messages", label: "Messages" },
   { id: "analytics", label: "Analytics" },
   { id: "notifications", label: "Wins & Updates" },
 ];
@@ -92,22 +91,17 @@ const landingPageOptions: { id: PortalTab; label: string }[] = [
 const tabOptions = [
   { id: "notifications", label: "Wins & Updates" },
   { id: "projects", label: "Your Agents" },
-  { id: "messages", label: "Messages" },
-  { id: "meetings", label: "Meetings" },
   { id: "approvals", label: "Approvals" },
   { id: "deliverables", label: "Deliverables" },
-  { id: "documents", label: "Documents" },
   { id: "brand", label: "Brand Assets" },
   { id: "analytics", label: "Analytics" },
   { id: "invoices", label: "Invoices" },
 ];
 
 const widgetOptions = [
-  { id: "messages", label: "Recent Messages" },
   { id: "approvals", label: "Pending Approvals" },
   { id: "projects", label: "Agent Updates" },
   { id: "deliverables", label: "New Deliverables" },
-  { id: "meetings", label: "Upcoming Meetings" },
 ];
 
 export function ClientSettingsTab({ userId, clientAccountId, onPreferencesChange, focusCompanyContext = false }: ClientSettingsTabProps) {
@@ -332,11 +326,9 @@ export function ClientSettingsTab({ userId, clientAccountId, onPreferencesChange
                 <Label className="text-sm font-medium">Notify Me About</Label>
                 <div className="space-y-2">
                   {[
-                    { key: "notify_on_messages" as const, label: "New Messages" },
                     { key: "notify_on_approvals" as const, label: "Content Awaiting Approval" },
                     { key: "notify_on_deliverables" as const, label: "New Deliverables" },
                     { key: "notify_on_invoices" as const, label: "Invoice Updates" },
-                    { key: "notify_on_meetings" as const, label: "Meeting Reminders" },
                     { key: "weekly_recap_email" as const, label: "Weekly Performance Recap" },
                   ].map(({ key, label }) => (
                     <div key={key} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
