@@ -539,7 +539,8 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
       {/* Projects List */}
       <div className="space-y-4">
         {visibleProjects.map((project, index) => {
-          const projectMilestones = milestones[project.id] || [];
+          // The prospect row's old funnel milestones only mirrored counts the card already shows; never list them.
+          const projectMilestones = project.kind === "prospect" ? [] : milestones[project.id] || [];
           const completedMilestones = projectMilestones.filter(m => m.status === 'completed').length;
           const isExpanded = expandedProject === project.id;
           const latestUpdate = getLatestUpdateRequest(project.id);

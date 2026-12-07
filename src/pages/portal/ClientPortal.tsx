@@ -490,6 +490,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
             clientAccountId={portalUser.client_account_id}
             onPreferencesChange={updatePreferences}
             focusCompanyContext={focusCompanyContext}
+            onNavigate={(tab) => handleTabChange(tab as PortalTab)}
           />
         );
       case "approvals":
