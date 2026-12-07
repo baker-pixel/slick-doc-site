@@ -36,6 +36,9 @@ verify_jwt = true
 [functions.admin]
 verify_jwt = false
 
+[functions.client-goals]
+verify_jwt = false
+
 [functions.admin-ai-spend]
 verify_jwt = false
 

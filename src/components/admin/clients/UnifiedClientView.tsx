@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { getEdgeErrorMessage, friendlyEdgeMessage } from "@/lib/edge-error";
+import { ClientGoalsCard } from "./ClientGoalsCard";
 import {
   CheckCircle2,
   Circle,
@@ -365,6 +366,8 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
         {/* Overview Tab */}
         <TabsContent value="overview" className="space-y-4">
           <div className="grid md:grid-cols-2 gap-4">
+            <ClientGoalsCard clientId={client.id} adminPassword={adminPassword} />
+
             {/* Competitors */}
             <Card>
               <CardHeader className="pb-3">
