@@ -17,6 +17,7 @@ export async function writeOverlayCopy(inp: OverlayInput): Promise<OverlayCopy |
   const user = [
     `Post title: ${inp.post.title || "(none)"}`,
     `Post caption:\n${(inp.post.content || "").slice(0, 1200)}`,
+    `The post's opening line (the headline should come from the post's own words and point, shortened, not from the brand's product pitch): ${(inp.post.content || "").split(/\n/)[0].slice(0, 220)}`,
     inp.dna.tagline ? `Brand tagline (tone reference only, do not copy): ${inp.dna.tagline}` : "",
     inp.dna.tone.length ? `Brand tone: ${inp.dna.tone.join(", ")}` : "",
     inp.dna.ctaStyle ? `Call-to-action style: ${inp.dna.ctaStyle}` : "",
