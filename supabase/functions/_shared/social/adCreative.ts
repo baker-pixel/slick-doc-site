@@ -56,6 +56,21 @@ export async function loadAdReferences(supabase: any, clientId: string): Promise
 
 interface AdIdea { angle: string; scene: string }
 
+/**
+ * The scene describes the picture, never the words in it: the exact headline is supplied separately.
+ * Drop any sentence that talks about text or that carries a quoted line, so the image model cannot
+ * pick up a second, different headline from the scene.
+ */
+export function cleanScene(raw: string): string {
+  // A quoted span becomes a sentence break, so the sentence introducing it goes and the next one stays.
+  const flat = raw.replace(/["\u201c][^"\u201d]*["\u201d]/g, " . ").replace(/\s+/g, " ").trim();
+  const sentences = flat.match(/[^.!?]+[.!?]*/g) ?? [];
+  return sentences
+    .map((x) => x.trim())
+    .filter((x) => x && !/\b(headline|caption|slogan|tagline|text|words?|typography|overlay|reads?|says?)\b/i.test(x) && !/["“”]/.test(x))
+    .join(" ");
+}
+
 async function writeAdIdea(
   client: { business_name: string; industry?: string | null },
   post: { title?: string | null; content?: string | null },
@@ -77,7 +92,7 @@ async function writeAdIdea(
       source: "ad-creative-idea",
       maxTokens: 450,
       messages: [
-        { role: "system", content: `${playbook("fb-ig-ad")}\nReturn JSON: {"angle": "one of pain point | outcome | identity | curiosity, with a few words on how", "scene": "3 to 4 sentences: who is in frame and what they are doing, where, the moment, the light, and how the product is shown"}.` },
+        { role: "system", content: `${playbook("fb-ig-ad")}\nReturn JSON: {"angle": "one of pain point | outcome | identity | curiosity, with a few words on how", "scene": "3 to 4 sentences: who is in frame and what they are doing, where, the moment, the light, and how the product is shown. Describe only the picture: no headline, no quoted words, no mention of any text"}.` },
         { role: "user", content: [
           `Business: ${client.business_name}${client.industry ? ` (${client.industry})` : ""}`,
           facts,
@@ -89,7 +104,7 @@ async function writeAdIdea(
         ].filter(Boolean).join("\n") },
       ],
     });
-    const scene = String(out.scene ?? "").trim();
+    const scene = cleanScene(String(out.scene ?? ""));
     const angle = String(out.angle ?? "").replace(/\|/g, "/").trim();
     return scene.length > 40 ? { angle: angle || "outcome", scene } : null;
   } catch (e) {
