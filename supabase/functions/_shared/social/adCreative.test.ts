@@ -56,3 +56,12 @@ Deno.test("cleanScene drops sentences about text and quoted lines", () => {
   const raw = "Three women sit on a couch in soft light. The headline floats calmly in the upper third: \u201cYour safety circle, your way.\u201d One holds a mug. A sign reads welcome.";
   assertEquals(cleanScene(raw), "Three women sit on a couch in soft light. One holds a mug.");
 });
+
+Deno.test("a batched ad edit carries its references as data URLs on the ad canvas", async () => {
+  const { buildGptImageEditBody } = await import("../ai/gptImage.ts");
+  const body = buildGptImageEditBody("an ad", "instagram", [{ bytes: new Uint8Array([137, 80, 78, 71]), type: "image/png", name: "logo-1.png" }]);
+  assertEquals(body.model, "gpt-image-2");
+  assertEquals(body.size, "1024x1280");
+  assertEquals(body.images.length, 1);
+  assertEquals(body.images[0].image_url, "data:image/png;base64,iVBORw==");
+});

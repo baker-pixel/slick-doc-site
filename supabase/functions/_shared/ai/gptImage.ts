@@ -1,3 +1,4 @@
+import { encode as encodeBase64 } from "https://deno.land/std@0.190.0/encoding/base64.ts";
 import { imageQualityForPlatform, imageSizeForPlatform } from "../social/socialImagePrompt.ts";
 
 export interface GptImageRequestBody {
@@ -18,6 +19,17 @@ export function buildGptImageRequestBody(prompt: string, platform: string): GptI
     n: 1,
     size: imageSizeForPlatform(platform),
     quality: imageQualityForPlatform(platform),
+  };
+}
+
+/**
+ * The same edit as editGptImage, as a JSON body for one line of an OpenAI Batch file
+ * (/v1/images/edits accepts JSON with images as data URLs; multipart cannot be batched).
+ */
+export function buildGptImageEditBody(prompt: string, platform: string, refs: ImageReference[]) {
+  return {
+    ...buildGptImageRequestBody(prompt, platform),
+    images: refs.map((r) => ({ image_url: `data:${r.type};base64,${encodeBase64(r.bytes as unknown as ArrayBuffer)}` })),
   };
 }
 
