@@ -1447,7 +1447,7 @@ const AdminInner = () => {
       case "client-health":
         return <ClientHealthDashboard />;
       case "social-posts":
-        return <SocialMediaPostsPanel />;
+        return <SocialMediaPostsPanel clientId={selectedClient?.id} />;
       case "settings":
         return <AdminSettingsPanel adminPassword={storedPassword} />;
       default:

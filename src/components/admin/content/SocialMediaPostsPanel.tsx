@@ -1,5 +1,5 @@
 import { postDisplayStatus } from "@/lib/postStatus";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -46,6 +46,8 @@ import {
   CircleDot,
   Unplug,
   ExternalLink,
+  AlertTriangle,
+  RotateCcw,
 } from "lucide-react";
 
 interface Client {
@@ -68,6 +70,7 @@ interface SocialPost {
   metadata: Record<string, unknown> | null;
   client_account_id: string | null;
   content_id?: string | null;
+  error_message?: string | null;
 }
 
 interface PostForMeAccount {
@@ -110,10 +113,12 @@ const CONNECT_PLATFORMS = [
   { id: "twitter", label: "X (Twitter)" },
 ] as const;
 
-export default function SocialMediaPostsPanel() {
+export default function SocialMediaPostsPanel({ clientId }: { clientId?: string } = {}) {
   const queryClient = useQueryClient();
   const { adminPassword } = useAdminAuth();
-  const [selectedClient, setSelectedClient] = useState<string>("");
+  const [selectedClient, setSelectedClient] = useState<string>(clientId ?? "");
+  // Follow the admin-wide client picker when it changes.
+  useEffect(() => { if (clientId) setSelectedClient(clientId); }, [clientId]);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<SocialPost | null>(null);
   const [isGeneratingContent, setIsGeneratingContent] = useState(false);
@@ -122,14 +127,13 @@ export default function SocialMediaPostsPanel() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [imagePrompt, setImagePrompt] = useState("");
   const [contentTopic, setContentTopic] = useState("");
-  const [testResultOpen, setTestResultOpen] = useState(false);
-  const [testResult, setTestResult] = useState<Record<string, unknown> | null>(null);
   // Destructive / outward-facing actions all go through one confirm dialog.
   const [confirm, setConfirm] = useState<
     | { kind: "delete"; post: SocialPost }
     | { kind: "manual"; post: SocialPost }
     | { kind: "approve"; post: SocialPost }
-    | { kind: "publish" }
+    | { kind: "retry"; post: SocialPost }
+    | { kind: "remove_account"; account: PostForMeAccount }
     | null
   >(null);
   const [newPost, setNewPost] = useState({
@@ -209,16 +213,7 @@ export default function SocialMediaPostsPanel() {
     },
   });
 
-  // Pipeline status: green if PfM accounts connected, red if nothing.
-  // Used to have a "yellow" tier for legacy OAuth + n8n; n8n is gone and
-  // legacy OAuth tokens were never a real publish path on their own.
   const pfmConnectedPlatforms = pfmAccounts.map((a) => a.platform);
-  const pipelineStatus: "green" | "red" = pfmConnectedPlatforms.length > 0 ? "green" : "red";
-
-  const pipelineStatusConfig = {
-    green: { color: "text-green-600", bg: "bg-green-100 dark:bg-green-900/30", label: "Post for Me Ready" },
-    red: { color: "text-red-600", bg: "bg-red-100 dark:bg-red-900/30", label: "No Accounts Connected" },
-  };
 
   // Connect Post for Me account
   const connectAccount = useMutation({
@@ -274,7 +269,7 @@ export default function SocialMediaPostsPanel() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["pfm-accounts"] });
-      toast({ title: "Account disconnected" });
+      toast({ title: "Account removed from this client", description: "It stays authorised at Post for Me." });
     },
     onError: (err) => toast({ title: "Disconnect failed", description: describeError(err), variant: "destructive" }),
   });
@@ -308,7 +303,7 @@ export default function SocialMediaPostsPanel() {
       queryClient.invalidateQueries({ queryKey: ["social-posts"] });
       setIsCreateOpen(false);
       resetForm();
-      toast({ title: "Post created as draft — approve to make visible to client" });
+      toast({ title: "Draft saved", description: "It is not scheduled and the client has not been asked. Approve it here to schedule it." });
     },
     onError: (error) => {
       toast({ title: "Couldn't create post", description: describeError(error), variant: "destructive" });
@@ -342,6 +337,12 @@ export default function SocialMediaPostsPanel() {
       if (status === "approved") {
         extraFields.client_approved = true;
         extraFields.status = "scheduled";
+      } else if (status === "retry") {
+        // Back into the publish queue with a clean slate. Its slot is in the past, so it goes out on the next sweep.
+        const { error: _e, publish_failed_at: _f, publish_attempts: _a, ...kept } = (metadata ?? {}) as Record<string, unknown>;
+        extraFields.status = "scheduled";
+        extraFields.error_message = null;
+        extraFields.metadata = { ...kept, retried_at: new Date().toISOString() };
       } else {
         extraFields.status = status;
         if (status === "published") {
@@ -363,7 +364,9 @@ export default function SocialMediaPostsPanel() {
     onSuccess: (_, { status }) => {
       queryClient.invalidateQueries({ queryKey: ["social-posts"] });
       if (status === "approved") {
-        toast({ title: "Scheduled", description: "Approved on the client's behalf — it will publish at the scheduled time via Post for Me." });
+        toast({ title: "Scheduled", description: "Approved on the client's behalf. It publishes at the scheduled time via Post for Me." });
+      } else if (status === "retry") {
+        toast({ title: "Queued to retry", description: "It will be sent on the next publishing sweep (every few minutes)." });
       } else if (status === "published") {
         toast({ title: "Marked as posted manually", description: "Nothing was sent from here — this just records that it was posted." });
       } else {
@@ -425,35 +428,9 @@ export default function SocialMediaPostsPanel() {
     },
   });
 
-  // Publish everything that is due, for every client. (This used to exist
-  // twice -- "Publish Now" and "Test Pipeline" -- calling the same function
-  // with the same body; the "test" published real posts.)
-  const publishDue = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke("publish-scheduled-content", {
-        body: { password: adminPassword },
-      });
-      if (error || data?.error) {
-        const msg = await getEdgeErrorMessage(error, data);
-        throw new Error(msg ? friendlyEdgeMessage(msg) : "Failed to publish");
-      }
-      return data;
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["social-posts"] });
-      queryClient.invalidateQueries({ queryKey: ["pipeline-alerts"] });
-      setTestResult(data);
-      setTestResultOpen(true);
-    },
-    onError: (error) => {
-      setTestResult({ error: error.message });
-      setTestResultOpen(true);
-    },
-  });
-
   // Update post
   const updatePost = useMutation({
-    mutationFn: async ({ id, post, imageUrl }: { id: string; post: typeof newPost; imageUrl?: string }) => {
+    mutationFn: async ({ id, post, imageUrl, existing }: { id: string; post: typeof newPost; imageUrl?: string; existing?: Record<string, unknown> | null }) => {
       const { data, error } = await supabase.functions.invoke("admin", {
         body: {
           action: "update",
@@ -464,7 +441,8 @@ export default function SocialMediaPostsPanel() {
             content: post.content,
             platform: post.platform,
             scheduled_for: post.scheduledFor || new Date().toISOString(),
-            metadata: { image_url: imageUrl || null },
+            // Merge: the row's metadata also carries its topic, pillar and approval link.
+            metadata: { ...(existing ?? {}), image_url: imageUrl || null },
           },
         },
       });
@@ -509,7 +487,7 @@ export default function SocialMediaPostsPanel() {
 
   const handleSave = () => {
     if (editingPost) {
-      updatePost.mutate({ id: editingPost.id, post: newPost, imageUrl: selectedImage || undefined });
+      updatePost.mutate({ id: editingPost.id, post: newPost, imageUrl: selectedImage || undefined, existing: editingPost.metadata });
     } else {
       createPost.mutate({ ...newPost, imageUrl: selectedImage || undefined });
     }
@@ -599,8 +577,20 @@ export default function SocialMediaPostsPanel() {
 
   const withClientPosts = posts.filter(isWithClient);
   const draftPosts = posts.filter((p) => p.status === "draft" && !isWithClient(p));
-  const approvedPosts = posts.filter((p) => p.status === "approved");
-  const scheduledPosts = posts.filter((p) => p.status === "scheduled" || postDisplayStatus(p).key === "sending");
+  const failedPosts = posts.filter((p) => p.status === "failed");
+  // Nothing writes status "approved" any more (approving schedules the post), but keep any legacy row visible.
+  const scheduledPosts = posts.filter((p) => p.status === "scheduled" || p.status === "approved" || postDisplayStatus(p).key === "sending");
+  const attentionPosts = [...failedPosts, ...draftPosts];
+
+  // Per-platform health from what actually happened, not from "an account row exists".
+  const platformHealth = CONNECT_PLATFORMS.map(({ id, label }) => {
+    const accounts = pfmAccounts.filter((a) => a.platform === id);
+    const when = (p: SocialPost) => new Date(((p.metadata as { publish_failed_at?: string } | null)?.publish_failed_at) || p.published_at || p.scheduled_for).getTime();
+    const lastOk = Math.max(0, ...posts.filter((p) => p.platform === id && p.status === "published" && postDisplayStatus(p).key === "published").map((p) => new Date(p.published_at || p.scheduled_for).getTime()));
+    const failedSince = posts.filter((p) => p.platform === id && p.status === "failed" && when(p) > lastOk);
+    const state: "missing" | "failing" | "ok" = accounts.length === 0 ? "missing" : failedSince.length > 0 ? "failing" : "ok";
+    return { id, label, state, failedSince: failedSince.length, lastOk: lastOk || null, username: accounts[0]?.username ?? null };
+  });
   const publishedPosts = posts.filter((p) => p.status === "published" && postDisplayStatus(p).key === "published");
 
   const PostCard = ({ post }: { post: SocialPost }) => {
@@ -670,13 +660,16 @@ export default function SocialMediaPostsPanel() {
               )}
               {post.status === "draft" && !isWithClient(post) && (
                 <p className="text-xs text-amber-600 flex items-center gap-1">
-                  <EyeOff className="h-3 w-3" /> Not sent to the client
+                  <EyeOff className="h-3 w-3" /> Not scheduled, and the client hasn't been asked. Approve it here to schedule it.
                 </p>
               )}
-              {post.status === "approved" && (
-                <p className="text-xs text-green-600 flex items-center gap-1">
-                  <Eye className="h-3 w-3" /> Visible to client
-                </p>
+              {post.status === "failed" && (
+                <div className="text-xs text-red-600 space-y-0.5">
+                  <p className="flex items-center gap-1 font-medium"><AlertTriangle className="h-3 w-3" /> Didn't publish: {post.error_message || (post.metadata as { error?: string } | null)?.error || "no reason recorded"}</p>
+                  {platformHealth.find((h) => h.id === post.platform)?.state === "missing" && (
+                    <p>{post.platform} isn't connected for this client. Reconnect it under Accounts before retrying.</p>
+                  )}
+                </div>
               )}
               {post.status === "scheduled" && (
                 <p className="text-xs text-blue-600 flex items-center gap-1">
@@ -705,12 +698,24 @@ export default function SocialMediaPostsPanel() {
                   <Pencil className="h-4 w-4 mr-2" /> Edit
                 </Button>
               )}
-              {(post.status === "approved" || post.status === "scheduled") && (
+              {post.status === "failed" && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="justify-start text-blue-600 hover:text-blue-700"
+                  disabled={platformHealth.find((h) => h.id === post.platform)?.state === "missing"}
+                  title={platformHealth.find((h) => h.id === post.platform)?.state === "missing" ? "Connect the account first" : "Put it back in the publish queue"}
+                  onClick={() => setConfirm({ kind: "retry", post })}
+                >
+                  <RotateCcw className="h-4 w-4 mr-2" /> Retry
+                </Button>
+              )}
+              {(post.status === "approved" || post.status === "scheduled" || post.status === "failed") && (
                 <Button
                   size="sm"
                   variant="ghost"
                   className="justify-start text-blue-500 hover:text-blue-600"
-                  title="Only for posts you published outside this system — it does not publish anything"
+                  title="Only for a post you put out yourself, outside this system. It publishes nothing"
                   onClick={() => setConfirm({ kind: "manual", post })}
                 >
                   <CheckCircle className="h-4 w-4 mr-2" /> Mark posted
@@ -738,14 +743,8 @@ export default function SocialMediaPostsPanel() {
         <div className="flex items-center gap-3">
           <div>
             <h2 className="text-2xl font-bold">Social Media Posts</h2>
-            <p className="text-muted-foreground">AI-generated content published via Post for Me</p>
+            <p className="text-muted-foreground">Drafted by each client's cycle, approved by the client, published through Post for Me</p>
           </div>
-          {selectedClient && (
-            <div className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium", pipelineStatusConfig[pipelineStatus].bg, pipelineStatusConfig[pipelineStatus].color)}>
-              <CircleDot className="h-3 w-3" />
-              {pipelineStatusConfig[pipelineStatus].label}
-            </div>
-          )}
         </div>
         <div className="flex items-center gap-3 flex-wrap">
           <Button
@@ -753,28 +752,14 @@ export default function SocialMediaPostsPanel() {
             size="sm"
             onClick={() => generateAllForClient.mutate()}
             disabled={!selectedClient || generateAllForClient.isPending}
-            title="Schedule, draft, and generate images for this client's social posts right now"
+            title="Create this month's slots, draft the captions and generate missing images now. Drafts go to the client's Approvals tab automatically."
           >
             {generateAllForClient.isPending ? (
               <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
             ) : (
               <Wand2 className="h-4 w-4 mr-2" />
             )}
-            Generate All Posts
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setConfirm({ kind: "publish" })}
-            disabled={publishDue.isPending}
-            title="Publish every post that is due right now, for ALL clients (the scheduler already does this automatically)"
-          >
-            {publishDue.isPending ? (
-              <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Zap className="h-4 w-4 mr-2" />
-            )}
-            Publish due posts
+            Generate posts
           </Button>
           <Select value={selectedClient} onValueChange={setSelectedClient}>
             <SelectTrigger className="w-[220px]">
@@ -974,7 +959,7 @@ export default function SocialMediaPostsPanel() {
 
                 <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-3 text-sm text-amber-800 dark:text-amber-200 flex items-start gap-2">
                   <EyeOff className="h-4 w-4 mt-0.5 shrink-0" />
-                  <span>Posts are saved as <strong>drafts</strong> and are <strong>not visible</strong> to clients until you approve them.</span>
+                  <span>A post made here is a <strong>draft</strong>. It does <strong>not</strong> go to the client for approval and is not published until you approve and schedule it yourself.</span>
                 </div>
 
                 <div className="flex gap-2 pt-2">
@@ -1003,13 +988,15 @@ export default function SocialMediaPostsPanel() {
               {confirm?.kind === "delete" && "Delete this post?"}
               {confirm?.kind === "manual" && "Mark as posted manually?"}
               {confirm?.kind === "approve" && "Approve and schedule without the client?"}
-              {confirm?.kind === "publish" && "Publish all due posts now?"}
+              {confirm?.kind === "retry" && "Retry this post?"}
+              {confirm?.kind === "remove_account" && "Remove this account from the client?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm?.kind === "delete" && "This permanently removes the post. It can't be undone."}
               {confirm?.kind === "manual" && "Use this only if the post was published outside this system. Nothing is sent from here — it just records the post as published."}
               {confirm?.kind === "approve" && "This skips the client's Approvals tab and queues the post to publish at its scheduled time. Client-facing posts normally go through client approval."}
-              {confirm?.kind === "publish" && "Publishes every approved post that is due, for ALL clients, immediately. The scheduler already does this automatically."}
+              {confirm?.kind === "retry" && "It goes back in the publish queue and is sent to the client's live account on the next sweep, a few minutes from now."}
+              {confirm?.kind === "remove_account" && "This only removes the link here. The account stays authorised at Post for Me, so Sync Accounts can bring it back."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1021,77 +1008,20 @@ export default function SocialMediaPostsPanel() {
                 if (confirm.kind === "delete") deletePost.mutate(confirm.post.id);
                 if (confirm.kind === "manual") updatePostStatus.mutate({ id: confirm.post.id, status: "published", metadata: confirm.post.metadata });
                 if (confirm.kind === "approve") updatePostStatus.mutate({ id: confirm.post.id, status: "approved" });
-                if (confirm.kind === "publish") publishDue.mutate();
+                if (confirm.kind === "retry") updatePostStatus.mutate({ id: confirm.post.id, status: "retry", metadata: confirm.post.metadata });
+                if (confirm.kind === "remove_account") disconnectAccount.mutate(confirm.account);
                 setConfirm(null);
               }}
             >
               {confirm?.kind === "delete" && "Delete"}
               {confirm?.kind === "manual" && "Mark as posted"}
               {confirm?.kind === "approve" && "Approve & schedule"}
-              {confirm?.kind === "publish" && "Publish now"}
+              {confirm?.kind === "retry" && "Retry"}
+              {confirm?.kind === "remove_account" && "Remove"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {/* Test Pipeline Result Dialog */}
-      <Dialog open={testResultOpen} onOpenChange={setTestResultOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Zap className="h-5 w-5" />
-              Publish Results
-            </DialogTitle>
-            <DialogDescription>What happened when due posts were published just now</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            {testResult?.error ? (
-              <div className="rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/20 p-4 text-sm text-red-800 dark:text-red-300">
-                <p className="font-medium">Error</p>
-                <p>{String(testResult.error)}</p>
-              </div>
-            ) : testResult ? (
-              <>
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="rounded-lg border p-3 text-center">
-                    <p className="text-2xl font-bold">{String((testResult as Record<string, unknown>).processed ?? 0)}</p>
-                    <p className="text-xs text-muted-foreground">Processed</p>
-                  </div>
-                  <div className="rounded-lg border border-green-200 bg-green-50 dark:bg-green-900/20 p-3 text-center">
-                    <p className="text-2xl font-bold text-green-700">{String((testResult as Record<string, unknown>).successful ?? 0)}</p>
-                    <p className="text-xs text-green-600">Succeeded</p>
-                  </div>
-                  <div className="rounded-lg border border-red-200 bg-red-50 dark:bg-red-900/20 p-3 text-center">
-                    <p className="text-2xl font-bold text-red-700">{String((testResult as Record<string, unknown>).failed ?? 0)}</p>
-                    <p className="text-xs text-red-600">Failed</p>
-                  </div>
-                </div>
-                {Array.isArray((testResult as Record<string, unknown>).results) && (
-                  <div className="space-y-2 max-h-60 overflow-y-auto">
-                    {((testResult as Record<string, unknown>).results as Array<Record<string, unknown>>).map((r, i) => (
-                      <div key={i} className={cn("rounded border p-2 text-xs", r.success ? "border-green-200 bg-green-50 dark:bg-green-900/10" : "border-red-200 bg-red-50 dark:bg-red-900/10")}>
-                        <div className="flex items-center justify-between">
-                          <span className="font-medium capitalize">{String(r.platform)}</span>
-                          <Badge variant={r.success ? "default" : "destructive"} className="text-xs">
-                            {r.success ? "Success" : "Failed"}
-                          </Badge>
-                        </div>
-                        <p className="text-muted-foreground mt-0.5">{String(r.id).slice(0, 8)}…</p>
-                        {r.error && <p className="text-red-600 mt-1">{String(r.error)}</p>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {(testResult as Record<string, unknown>).processed === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-2">
-                    No posts were due for publishing. Make sure posts are <strong>scheduled</strong> with <strong>client_approved = true</strong> and <strong>scheduled_for ≤ now</strong>.
-                  </p>
-                )}
-              </>
-            ) : null}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {!selectedClient && (
         <Card>
@@ -1106,27 +1036,52 @@ export default function SocialMediaPostsPanel() {
       )}
 
       {selectedClient && (
-        <Tabs defaultValue="accounts" className="space-y-4">
+        <Tabs defaultValue="attention" className="space-y-4">
+          {/* Health per platform, from what actually published or failed */}
+          <div className="flex flex-wrap gap-2">
+            {platformHealth.map((h) => (
+              <div
+                key={h.id}
+                className={cn(
+                  "flex items-center gap-2 rounded-full border px-3 py-1 text-xs",
+                  h.state === "ok" && "border-green-300 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300",
+                  h.state === "failing" && "border-red-300 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300",
+                  h.state === "missing" && "border-border bg-muted text-muted-foreground"
+                )}
+                title={h.lastOk ? `Last confirmed post ${format(new Date(h.lastOk), "MMM d")}` : "No confirmed post yet"}
+              >
+                {platformIcons[h.id]}
+                <span className="font-medium">{h.label}</span>
+                <span>
+                  {h.state === "ok" && (h.username ? `connected · ${h.username}` : "connected")}
+                  {h.state === "failing" && `${h.failedSince} failed since last success. Reconnect it`}
+                  {h.state === "missing" && "not connected"}
+                </span>
+              </div>
+            ))}
+          </div>
           <TabsList>
+            <TabsTrigger value="attention">
+              <AlertTriangle className="h-3.5 w-3.5 mr-1.5" />
+              Needs attention ({attentionPosts.length})
+            </TabsTrigger>
+            <TabsTrigger value="with_client">With client ({withClientPosts.length})</TabsTrigger>
+            <TabsTrigger value="scheduled">Scheduled ({scheduledPosts.length})</TabsTrigger>
+            <TabsTrigger value="published">Published ({publishedPosts.length})</TabsTrigger>
+            <TabsTrigger value="all">All ({posts.length})</TabsTrigger>
             <TabsTrigger value="accounts">
               <Link2 className="h-3.5 w-3.5 mr-1.5" />
               Accounts ({pfmAccounts.length})
             </TabsTrigger>
-            <TabsTrigger value="all">All ({posts.length})</TabsTrigger>
-            <TabsTrigger value="with_client">With client ({withClientPosts.length})</TabsTrigger>
-            <TabsTrigger value="draft">Drafts ({draftPosts.length})</TabsTrigger>
-            <TabsTrigger value="approved">Approved ({approvedPosts.length})</TabsTrigger>
-            <TabsTrigger value="scheduled">Scheduled ({scheduledPosts.length})</TabsTrigger>
-            <TabsTrigger value="published">Published ({publishedPosts.length})</TabsTrigger>
           </TabsList>
 
           {/* Accounts Tab — Post for Me */}
           <TabsContent value="accounts" className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-semibold">Post for Me Connected Accounts</h3>
+                <h3 className="font-semibold">Connected accounts</h3>
                 <p className="text-sm text-muted-foreground">
-                  Connect social accounts once — Post for Me handles OAuth and publishing for all platforms.
+                  Connect once. Post for Me handles the login and the publishing. If a platform shows failures above, connect it again here.
                 </p>
               </div>
               <Button
@@ -1201,11 +1156,11 @@ export default function SocialMediaPostsPanel() {
                               size="sm"
                               variant="ghost"
                               className="w-full h-7 text-xs text-muted-foreground hover:text-destructive"
-                              onClick={() => disconnectAccount.mutate(account)}
+                              onClick={() => setConfirm({ kind: "remove_account", account })}
                               disabled={disconnectAccount.isPending}
                             >
                               <Unplug className="h-3 w-3 mr-1" />
-                              Disconnect
+                              Remove
                             </Button>
                           </div>
                         ))}
@@ -1234,12 +1189,11 @@ export default function SocialMediaPostsPanel() {
 
           {/* Post tabs */}
           {[
-            { value: "all", data: posts },
+            { value: "attention", data: attentionPosts },
             { value: "with_client", data: withClientPosts },
-            { value: "draft", data: draftPosts },
-            { value: "approved", data: approvedPosts },
             { value: "scheduled", data: scheduledPosts },
             { value: "published", data: publishedPosts },
+            { value: "all", data: posts },
           ].map(({ value, data }) => (
             <TabsContent key={value} value={value} className="space-y-4">
               {isLoading ? (
@@ -1258,7 +1212,9 @@ export default function SocialMediaPostsPanel() {
                     </CardContent>
                   </Card>
                 ) : (
-                  <div className="text-center py-8 text-muted-foreground">No {value} posts</div>
+                  <div className="text-center py-8 text-muted-foreground">
+                    {value === "attention" ? "Nothing needs attention: no failed posts and no unsent drafts." : `No ${value.replace("_", " ")} posts`}
+                  </div>
                 )
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
