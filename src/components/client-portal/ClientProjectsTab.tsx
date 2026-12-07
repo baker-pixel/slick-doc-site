@@ -357,13 +357,6 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
     }
   };
 
-  const getProgressGradient = (percentage: number) => {
-    if (percentage === 100) return "from-emerald-500 to-green-400";
-    if (percentage >= 50) return "from-blue-500 to-cyan-400";
-    if (percentage > 0) return "from-amber-500 to-yellow-400";
-    return "from-gray-400 to-gray-300";
-  };
-
   const getMilestoneIcon = (status: string, kind?: string) => {
     // Content pillars are always "in_progress" by design (a theme is in use,
     // never finished) — the clock icon would read as stuck. Use a neutral
@@ -599,22 +592,6 @@ export default function ClientProjectsTab({ clientAccountId, onNavigateToTab }: 
                           onFix={onNavigateToTab && agentDetailTab[project.kind] ? () => onNavigateToTab(agentDetailTab[project.kind]) : undefined}
                         />
                       )}
-
-                      {/* Progress Bar */}
-                      <div className="space-y-2 mb-4">
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Progress</span>
-                          <span className="font-semibold text-foreground">{project.progress_percentage}%</span>
-                        </div>
-                        <div className="h-2.5 bg-muted rounded-full overflow-hidden">
-                          <motion.div 
-                            initial={{ width: 0 }}
-                            animate={{ width: `${project.progress_percentage}%` }}
-                            transition={{ duration: 0.8, delay: 0.2 }}
-                            className={cn("h-full rounded-full bg-gradient-to-r", getProgressGradient(project.progress_percentage))}
-                          />
-                        </div>
-                      </div>
 
                       {/* Action Buttons */}
                       <div className="flex flex-wrap gap-2">

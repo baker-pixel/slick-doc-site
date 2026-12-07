@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { goalProgress, goalScale, metricLabel, type Goal } from "@/lib/cycleView";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const unitFor = (metric: string) => (metric === "seo_score" ? "point" : metric === "posts" ? "post" : metric === "leads" ? "lead" : "unit");
 
 /**
  * One goal on a single track: where it started, where it is now, the target. Shows nothing for a goal
@@ -16,10 +17,11 @@ export function GoalCard({ goal, closed = false }: { goal: Goal; closed?: boolea
   const lo = Math.min(s.start, s.now), hi = Math.max(s.start, s.now);
   const good = p.state === "progress" || p.state === "reached";
 
+  const u = unitFor(goal.metric);
   const summary =
     p.state === "reached" ? "Target reached." :
-    p.state === "progress" ? `${plural(Math.round(p.moved), "point")} up since the start. ${Math.round(p.toGo)} to go.` :
-    p.state === "below_start" ? `${plural(Math.round(Math.abs(p.moved)), "point")} below where this goal started. ${Math.round(p.toGo)} to go.` :
+    p.state === "progress" ? `${plural(Math.round(p.moved), u)} up since the start. ${Math.round(p.toGo)} to go.` :
+    p.state === "below_start" ? `${plural(Math.round(Math.abs(p.moved)), u)} below where this goal started. ${Math.round(p.toGo)} to go.` :
     `No change since the start. ${Math.round(p.toGo)} to go.`;
 
   return (

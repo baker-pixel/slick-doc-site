@@ -89,3 +89,23 @@ export function cycleDay(start: string, nominalEnd: string, now: Date): { day: n
   const day = Math.min(total, Math.max(1, Math.floor((n - s) / DAY) + 1));
   return { day, total, left: Math.max(0, total - day) };
 }
+
+// Plan v2 (see docs/client-progress-redesign.md): what a cycle committed to, and how it came out.
+export interface Commitment { id: string; metric: string; label: string; target: number; baseline: number | null }
+export type DeliveryStatus = "met" | "partial" | "missed" | "unmeasured";
+export interface DeliveryRow { commitment_id: string; metric: string; label: string; target: number; actual: number | null; status: DeliveryStatus }
+
+export const DELIVERY_WORDS: Record<DeliveryStatus, string> = {
+  met: "Done", partial: "Partly done", missed: "Not done", unmeasured: "Can't be measured yet",
+};
+
+/** What a commitment's metric reads in one window, or null when nothing measures it. */
+export function windowActual(metric: string, w: { social: { published: number }; outreach: { leads: number }; seo: { score_end: number | null } }): number | null {
+  if (metric === "posts") return w.social.published;
+  if (metric === "leads") return w.outreach.leads;
+  if (metric === "seo_score") return w.seo.score_end;
+  return null;
+}
+
+/** Whole numbers for counts; a score keeps its value as is. */
+export const fmtCount = (n: number) => String(Math.round(n));

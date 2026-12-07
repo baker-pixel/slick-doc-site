@@ -80,7 +80,8 @@ export interface CycleListItem {
   period_start: string;
   period_end: string;
   closed_at: string | null;
-  plan: { review?: CycleReview } | null;
+  plan: { review?: CycleReview; version?: number; commitments?: import("@/lib/cycleView").Commitment[]; rationale?: { summary: string } } | null;
+  digest: { delivery?: import("@/lib/cycleView").DeliveryRow[] } | null;
 }
 
 /** The client's cycles, newest first, for the switcher. */
@@ -91,7 +92,7 @@ export function useCycleList(clientAccountId: string) {
     queryFn: async (): Promise<CycleListItem[]> => {
       const { data, error } = await loose
         .from("client_cycles")
-        .select("id, cycle_no, status, period_start, period_end, closed_at, plan")
+        .select("id, cycle_no, status, period_start, period_end, closed_at, plan, digest")
         .eq("client_account_id", clientAccountId)
         .in("status", ["active", "closed"])
         .order("cycle_no", { ascending: false })
