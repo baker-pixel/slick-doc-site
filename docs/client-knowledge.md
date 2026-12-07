@@ -40,7 +40,7 @@ Entities (services, pages, topics, competitors) and edges come in step 2. `subje
    `company_profile_runs` as `proposed` facts. Call `expire_stale_claims` at cycle rollover.
 3. **Read.** PARTLY BUILT: rules and preferences are injected into post-copy prompts (`fill-scheduled-content`) and every usable claim joins the planners' `learned`. Facts are not read from claims yet; they reach the generators through `context_profile.verified_facts`, which the claims mirror. One assembler: `usableClaims` + `claimsToPrompt` into the generation prompts, replacing the direct
    `context_profile` reads one engine at a time.
-4. **Entities + edges** from the crawl (`site_pages`) and content, for coverage and dedupe questions.
+4. **Entities + edges** from the crawl (`site_pages`) and content, for coverage and dedupe questions. BUILT 2026-12-08 as a COMPUTE-ON-READ map, admin only (`knowledgeGraph.ts`, `client-knowledge-map`, Knowledge map card): services (Company Context) joined to the pages that cover them (title/address match, or a weaker 'possibly' tier) and the post topics about them, each edge carrying its matched words. Nothing is stored, so it cannot go stale; persist edges only if a reader needs them to be queryable. Matching is by shared words, not understanding, and a site with little text (one-page apps) is flagged `thin_site` so its page gaps are not trusted. Not built: competitors, claims as nodes, planners reading the gaps.
 5. **Client-visible "what we know about you"** with accept / edit / delete.
 
 ## Non-goals
