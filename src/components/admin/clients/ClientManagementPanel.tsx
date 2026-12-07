@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import CycleOverviewPanel from "./CycleOverviewPanel";
 import { toast } from "sonner";
-import { Plus, FileText, TrendingUp, Mail, Loader2, Send, UserPlus, Copy, Trash2, Clock, CheckCircle2, RefreshCw, ShieldCheck, Ban, Play, Eye } from "lucide-react";
+import { Plus, Loader2, Send, UserPlus, Copy, Trash2, Clock, CheckCircle2, RefreshCw, ShieldCheck, Ban, Play, Eye } from "lucide-react";
 import { viewAsClientPath } from "@/lib/viewAsClient";
 import { format } from "date-fns";
 import { TierBadge } from "../core/TierBadge";
@@ -80,7 +80,6 @@ export function ClientManagementPanel({ adminPassword }: ClientManagementPanelPr
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [selectedClientForInvite, setSelectedClientForInvite] = useState<ClientAccount | null>(null);
-  const [runningJobs, setRunningJobs] = useState<Set<string>>(new Set());
   const [sendingInvite, setSendingInvite] = useState(false);
   const [approvingIds, setApprovingIds] = useState<Set<string>>(new Set());
   const [rejectingIds, setRejectingIds] = useState<Set<string>>(new Set());
@@ -465,31 +464,6 @@ export function ClientManagementPanel({ adminPassword }: ClientManagementPanelPr
     }
   };
 
-  const runAutomation = async (clientId: string, jobType: "email_sequence" | "content_generation" | "report") => {
-    const jobKey = `${clientId}-${jobType}`;
-    setRunningJobs((prev) => new Set([...prev, jobKey]));
-
-    try {
-      const { data, error } = await supabase.functions.invoke("run-automation", {
-        body: { clientId, jobType, password: adminPassword },
-      });
-      if (error || data?.error) {
-        const msg = await getEdgeErrorMessage(error, data);
-        throw new Error(msg ? friendlyEdgeMessage(msg) : "Unknown error");
-      }
-
-      toast.success(`${jobType.replace("_", " ")} triggered successfully`);
-    } catch (err) {
-      toast.error(`Failed to run ${jobType}: ${err instanceof Error ? err.message : "Unknown error"}`);
-    } finally {
-      setRunningJobs((prev) => {
-        const next = new Set(prev);
-        next.delete(jobKey);
-        return next;
-      });
-    }
-  };
-
   const approveClient = async (client: ClientAccount) => {
     setApprovingIds((prev) => new Set([...prev, client.id]));
     try {
@@ -868,53 +842,17 @@ export function ClientManagementPanel({ adminPassword }: ClientManagementPanelPr
                               <Eye className="h-4 w-4" />
                               View portal
                             </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openInviteDialog(client)}
-                              title="Invite to Portal"
-                            >
-                              <UserPlus className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => runAutomation(client.id, "email_sequence")}
-                              disabled={runningJobs.has(`${client.id}-email_sequence`)}
-                              title="Run Email Sequence"
-                            >
-                              {runningJobs.has(`${client.id}-email_sequence`) ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Mail className="h-4 w-4" />
-                              )}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => runAutomation(client.id, "content_generation")}
-                              disabled={runningJobs.has(`${client.id}-content_generation`)}
-                              title="Generate Content"
-                            >
-                              {runningJobs.has(`${client.id}-content_generation`) ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <FileText className="h-4 w-4" />
-                              )}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => runAutomation(client.id, "report")}
-                              disabled={runningJobs.has(`${client.id}-report`)}
-                              title="Generate Report"
-                            >
-                              {runningJobs.has(`${client.id}-report`) ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <TrendingUp className="h-4 w-4" />
-                              )}
-                            </Button>
+                            {/* A client who already has portal access has nothing to be invited to. */}
+                            {!hasPortalAccess && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openInviteDialog(client)}
+                                title={pendingInvites > 0 ? "Invite to Portal (an invitation is already pending; manage it under Invitations)" : "Invite to Portal"}
+                              >
+                                <UserPlus className="h-4 w-4" />
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="outline"
