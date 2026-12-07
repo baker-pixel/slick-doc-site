@@ -2,7 +2,8 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { IMAGE_ELIGIBLE_PLATFORMS, shouldGenerateImage } from "../_shared/social/socialImagePrompt.ts";
 import { buildCreativeImage, loadRecentImageLedger, type RecentImage } from "../_shared/social/creativeImagePrompt.ts";
-import { generateGptImage, persistGeneratedImage } from "../_shared/ai/gptImage.ts";
+import { editGptImage, generateGptImage, persistGeneratedImage } from "../_shared/ai/gptImage.ts";
+import { adModeOn, buildAdImage, loadAdReferences } from "../_shared/social/adCreative.ts";
 import { checkPipelineAuth } from "../_shared/core/auth.ts";
 import { withBrandDesign } from "../_shared/social/brandDesign.ts";
 
@@ -54,8 +55,10 @@ function isFallbackEligible(slot: { metadata: unknown; scheduled_for: string | n
   return false; // still within the batch's window -- leave it alone
 }
 
-async function generateAndPersistImage(supabase: any, openaiKey: string, prompt: string, contentCalendarId: string, platform: string): Promise<string> {
-  const base64 = await generateGptImage(openaiKey, prompt, platform);
+async function generateAndPersistImage(supabase: any, openaiKey: string, prompt: string, contentCalendarId: string, platform: string, refs: any[] = []): Promise<string> {
+  // Ad template: facebook posts use the 4:5 feed canvas too, and reference pictures (logo, product screens) go in when there are any.
+  const canvas = refs.length || platform === "facebook" ? "instagram" : platform;
+  const base64 = refs.length ? await editGptImage(openaiKey, prompt, canvas, refs) : await generateGptImage(openaiKey, prompt, canvas);
   const fileName = `social/sync/${contentCalendarId}_${Date.now()}.png`;
   return persistGeneratedImage(supabase, base64, fileName);
 }
@@ -100,10 +103,14 @@ serve(async (req) => {
       if (!c) return json({ error: "client not found" }, 404);
       const p = { content: post.content || "", title: post.title, platform: post.platform };
       const designed = await withBrandDesign(supabase, c, p);
-      const built = await buildCreativeImage(designed, p, await loadRecentImageLedger(supabase, c.id, post.id));
-      const base64 = await generateGptImage(openaiKey, built.prompt, post.platform);
-      const url = await persistGeneratedImage(supabase, base64, `social/preview/${post.id}_${Date.now()}.png`);
-      return json({ preview: true, url, headline: (designed.context_profile as any)?.brand_design?.headline ?? null, style: built.styleId, concept: built.concept, prompt: built.prompt });
+      const ad = adModeOn(designed.context_profile as any) && ["instagram", "facebook"].includes(post.platform);
+      const refs = ad ? await loadAdReferences(supabase, c.id) : [];
+      const ledger = await loadRecentImageLedger(supabase, c.id, post.id);
+      const adBuilt = ad ? await buildAdImage(designed, p, refs, ledger) : null;
+      const built = adBuilt && !adBuilt.usedFallback ? adBuilt : await buildCreativeImage(designed, p, ledger);
+      const useRefs = adBuilt && !adBuilt.usedFallback ? refs : [];
+      const url = await generateAndPersistImage(supabase, openaiKey, built.prompt, `preview/${post.id}`, post.platform, useRefs);
+      return json({ preview: true, url, headline: (designed.context_profile as any)?.brand_design?.headline ?? null, style: built.styleId, concept: built.concept, references: useRefs.map((r: any) => r.name), prompt: built.prompt });
     }
 
     // Only content actually sitting in a client's approval queue -- same
@@ -198,12 +205,12 @@ serve(async (req) => {
         const ledger = (ledgerByClient[slot.client_account_id] ??= await loadRecentImageLedger(supabase, slot.client_account_id, slot.id));
         const recent: RecentImage[] = [...(imageFeedback && stored ? [stored] : []), ...ledger];
         const slotPost = { content: slot.content || "", title: slot.title, platform: slot.platform };
-        const built = await buildCreativeImage(
-          await withBrandDesign(supabase, client, slotPost),
-          slotPost,
-          recent,
-          imageFeedback ? undefined : stored,
-        );
+        const designed = await withBrandDesign(supabase, client, slotPost);
+        const adSlot = adModeOn(designed.context_profile as any) && ["instagram", "facebook"].includes(slot.platform);
+        const adRefs = adSlot ? await loadAdReferences(supabase, client.id) : [];
+        const adBuilt = adSlot ? await buildAdImage(designed, slotPost, adRefs, recent, imageFeedback ? undefined : (stored?.styleId === "ad_template" ? stored.concept : undefined)) : null;
+        const useAd = !!adBuilt && !adBuilt.usedFallback;
+        const built = useAd ? adBuilt! : await buildCreativeImage(designed, slotPost, recent, imageFeedback ? undefined : stored);
         // Save the concept before the paid image call so a failure doesn't lose it.
         if (built.concept && built.concept !== meta.image_concept) {
           meta = { ...meta, image_concept: built.concept, image_style_id: built.styleId };
@@ -212,7 +219,7 @@ serve(async (req) => {
         const prompt = imageFeedback
           ? `${built.prompt}\nThe client rejected the previous image and asked for this change, which must be followed: "${imageFeedback}"`
           : built.prompt;
-        const imageUrl = await generateAndPersistImage(supabase, openaiKey, prompt, slot.id, slot.platform);
+        const imageUrl = await generateAndPersistImage(supabase, openaiKey, prompt, slot.id, slot.platform, useAd ? adRefs : []);
 
         const { image_feedback: _used, image_attempts: _a, ...keptMeta } = meta;
         await supabase

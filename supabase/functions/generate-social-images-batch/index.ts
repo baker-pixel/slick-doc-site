@@ -120,6 +120,9 @@ serve(async (req) => {
         : undefined;
       const ledger = (ledgerByClient[slot.client_account_id] ??= await loadRecentImageLedger(supabase, slot.client_account_id, slot.id));
       const slotPost = { content: slot.content || "", title: slot.title, platform: slot.platform };
+      // Ad-template clients use reference pictures, which the batch API path does not carry:
+      // leave their slots for sync-fill-missing-images.
+      if ((client.context_profile as any)?.ad_template === true && (client.context_profile as any)?.image_branding === true && ["instagram", "facebook"].includes(slot.platform)) continue;
       const built = await buildCreativeImage(await withBrandDesign(supabase, client, slotPost), slotPost, ledger, stored);
       if (built.concept) ledger.unshift({ styleId: built.styleId, concept: built.concept });
       const prompt = built.prompt;

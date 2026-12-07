@@ -61,3 +61,34 @@ export async function persistGeneratedImage(supabase: any, base64: string, fileN
   const { data: publicData } = supabase.storage.from("generated-images").getPublicUrl(fileName);
   return publicData.publicUrl;
 }
+
+export interface ImageReference { bytes: Uint8Array; type: string; name: string }
+
+// gpt-image-2 with reference pictures (the brand logo, real product screens): the model uses them as
+// visual sources, so a phone in the scene can show the real app screen instead of an invented one.
+// Same canvas and quality as generateGptImage; returns the raw base64 image data.
+export async function editGptImage(openaiKey: string, prompt: string, platform: string, refs: ImageReference[]): Promise<string> {
+  const form = new FormData();
+  form.append("model", "gpt-image-2");
+  form.append("prompt", prompt);
+  form.append("n", "1");
+  form.append("size", imageSizeForPlatform(platform));
+  form.append("quality", imageQualityForPlatform(platform));
+  for (const r of refs) form.append("image[]", new Blob([r.bytes as unknown as BlobPart], { type: r.type }), r.name);
+
+  const res = await fetch("https://api.openai.com/v1/images/edits", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${openaiKey}` },
+    body: form,
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    let msg = `Image generation with references failed (${res.status})`;
+    try { msg = JSON.parse(errText)?.error?.message || msg; } catch { /* ignore */ }
+    throw new Error(msg);
+  }
+  const data = await res.json();
+  const b64: string | undefined = data.data?.[0]?.b64_json;
+  if (!b64) throw new Error("No image data returned from gpt-image-2 edit");
+  return b64;
+}
