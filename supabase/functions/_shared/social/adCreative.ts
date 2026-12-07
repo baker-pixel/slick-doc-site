@@ -28,7 +28,9 @@ export async function loadAdReferences(supabase: any, clientId: string): Promise
     .in("asset_type", ["logo", "app_screen", "product_image"])
     .not("file_path", "is", null);
   // A scanned logo counts once confirmed; a screen someone uploaded on purpose needs no extra confirmation.
-  const usable = (rows ?? []).filter((r: any) => r.asset_type !== "logo" || r.confirmed === true);
+  // Only files under this client's own folder: a row pointing at another client's path must never be downloaded.
+  const usable = (rows ?? []).filter((r: any) =>
+    String(r.file_path).startsWith(`${clientId}/`) && !String(r.file_path).includes("..") && (r.asset_type !== "logo" || r.confirmed === true));
   const sorted = [...usable].sort((a: any, b: any) => Number(!!b.is_primary) - Number(!!a.is_primary));
   const picks = [
     ...sorted.filter((r: any) => r.asset_type === "logo").slice(0, 1),
@@ -37,9 +39,14 @@ export async function loadAdReferences(supabase: any, clientId: string): Promise
   const out: AdRef[] = [];
   for (const r of picks) {
     try {
+      // Storage often reports application/octet-stream, so trust the file extension, not blob.type.
+      const ext = String(r.file_path).split(".").pop()?.toLowerCase() ?? "";
+      const type = ext === "png" ? "image/png" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "webp" ? "image/webp" : null;
+      if (!type) { console.warn(`[ad] reference skipped (unsupported type .${ext}): ${r.file_path}`); continue; }
       const { data: blob } = await supabase.storage.from("brand-assets").download(r.file_path);
-      if (!blob || blob.size > MAX_REF_BYTES || !/^image\/(png|jpeg|webp)$/.test(blob.type)) continue;
-      out.push({ kind: r.asset_type === "logo" ? "logo" : "product", bytes: new Uint8Array(await blob.arrayBuffer()), type: blob.type, name: `${r.asset_type}-${out.length + 1}.${blob.type.split("/")[1]}` });
+      if (!blob) { console.warn(`[ad] reference skipped (download returned nothing): ${r.file_path}`); continue; }
+      if (blob.size > MAX_REF_BYTES) { console.warn(`[ad] reference skipped (${blob.size} bytes is over the ${MAX_REF_BYTES} cap): ${r.file_path}`); continue; }
+      out.push({ kind: r.asset_type === "logo" ? "logo" : "product", bytes: new Uint8Array(await blob.arrayBuffer()), type, name: `${r.asset_type}-${out.length + 1}.${ext === "jpeg" ? "jpg" : ext}` });
     } catch (e) {
       console.warn("[ad] reference skipped:", e instanceof Error ? e.message : e);
     }
@@ -83,7 +90,7 @@ async function writeAdIdea(
       ],
     });
     const scene = String(out.scene ?? "").trim();
-    const angle = String(out.angle ?? "").trim();
+    const angle = String(out.angle ?? "").replace(/\|/g, "/").trim();
     return scene.length > 40 ? { angle: angle || "outcome", scene } : null;
   } catch (e) {
     console.warn("[ad] idea failed:", e instanceof Error ? e.message : e);
@@ -140,26 +147,30 @@ export async function buildAdImage(
   refs: AdRef[],
   recent: RecentImage[] = [],
   fixedConcept?: string,
-): Promise<CreativeImageResult> {
+): Promise<CreativeImageResult & { fallbackPrompt?: string }> {
   const prefs = (client.context_profile ?? {}) as CreativeImagePrefs & { ui_brief?: string; ad_cta?: string };
   const design = prefs.brand_design!;
   const recentConcepts = recent.map((r) => r.concept).filter((c): c is string => !!c).slice(0, 6);
   const stored = fixedConcept ? { angle: fixedConcept.split(" | ")[0], scene: fixedConcept.split(" | ").slice(1).join(" | ") || fixedConcept } : null;
+  // Free text from the client profile goes into the prompt: one line, capped, so it cannot carry extra instructions.
+  const oneLine = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
   const idea = stored ?? await writeAdIdea(client, post, prefs, refs.some((r) => r.kind === "product"), recentConcepts);
   if (!idea) return { prompt: "", styleId: null, concept: null, usedFallback: true };
   const product = prefs.services?.length ? prefs.services.slice(0, 3).join(", ") : (prefs.business_summary ?? client.business_name).slice(0, 160);
-  const prompt = assembleAdPrompt({
+  const args: AdPromptArgs = {
     businessName: client.business_name,
     tagline: null,
     product,
     angle: idea.angle,
     scene: idea.scene,
     design,
-    uiBrief: prefs.ui_brief?.trim() || null,
+    uiBrief: oneLine(prefs.ui_brief, 300) || null,
     refs,
-    cta: prefs.ad_cta?.trim() || null,
+    cta: oneLine(prefs.ad_cta, 28) || null,
     location: prefs.location,
     never: Array.isArray(prefs.image_never) ? prefs.image_never.filter(Boolean) : [],
-  });
-  return { prompt, styleId: "ad_template", concept: `${idea.angle} | ${idea.scene}`, usedFallback: false };
+  };
+  // The same ad without reference pictures, for when OpenAI rejects one of them.
+  const fallbackPrompt = refs.length ? assembleAdPrompt({ ...args, refs: [] }) : undefined;
+  return { prompt: assembleAdPrompt(args), fallbackPrompt, styleId: "ad_template", concept: `${idea.angle} | ${idea.scene}`, usedFallback: false };
 }

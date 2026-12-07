@@ -80,6 +80,9 @@ export async function editGptImage(openaiKey: string, prompt: string, platform: 
     method: "POST",
     headers: { Authorization: `Bearer ${openaiKey}` },
     body: form,
+    // An edit with several references is slower than a plain generation: bound it so a stalled call
+    // fails (and is counted) instead of hanging until the platform kills the function.
+    signal: AbortSignal.timeout(110_000),
   });
   if (!res.ok) {
     const errText = await res.text();
