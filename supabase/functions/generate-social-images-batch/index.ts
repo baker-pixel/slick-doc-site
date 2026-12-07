@@ -4,6 +4,7 @@ import { checkAdminAuth, isServiceRequest } from "../_shared/core/auth.ts";
 import { IMAGE_ELIGIBLE_PLATFORMS, shouldGenerateImage } from "../_shared/social/socialImagePrompt.ts";
 import { buildCreativeImage, loadRecentImageLedger, type RecentImage } from "../_shared/social/creativeImagePrompt.ts";
 import { buildGptImageRequestBody } from "../_shared/ai/gptImage.ts";
+import { withBrandDesign } from "../_shared/social/brandDesign.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -118,7 +119,8 @@ serve(async (req) => {
         ? { concept: meta.image_concept as string, styleId: (meta.image_style_id as string | undefined) ?? null }
         : undefined;
       const ledger = (ledgerByClient[slot.client_account_id] ??= await loadRecentImageLedger(supabase, slot.client_account_id, slot.id));
-      const built = await buildCreativeImage(client, { content: slot.content || "", title: slot.title, platform: slot.platform }, ledger, stored);
+      const slotPost = { content: slot.content || "", title: slot.title, platform: slot.platform };
+      const built = await buildCreativeImage(await withBrandDesign(supabase, client, slotPost), slotPost, ledger, stored);
       if (built.concept) ledger.unshift({ styleId: built.styleId, concept: built.concept });
       const prompt = built.prompt;
       if (built.concept && built.concept !== meta.image_concept) {
