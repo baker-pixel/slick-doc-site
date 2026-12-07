@@ -12,12 +12,6 @@ verify_jwt = true
 [functions.generate-review-response]
 verify_jwt = false
 
-[functions.generate-case-study]
-verify_jwt = false
-
-[functions.generate-before-after]
-verify_jwt = false
-
 [functions.generate-lead-insights]
 verify_jwt = false
 

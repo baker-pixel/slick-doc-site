@@ -7,7 +7,6 @@ import {
   Bell, 
   LayoutDashboard, 
   MessageCircle, 
-  Calendar,
   FileCheck,
   Package,
   FolderOpen,
@@ -15,8 +14,7 @@ import {
   BarChart3,
   Receipt,
   HelpCircle,
-  Mail,
-  Phone
+  Mail
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -38,8 +36,7 @@ const sections = [
   {
     title: "Communication",
     items: [
-      { id: "messages", label: "Messages", icon: MessageCircle, description: "Chat with your marketing team, or switch to Formal Requests to submit a tracked request" },
-      { id: "meetings", label: "Meetings", icon: Calendar, description: "Schedule and manage meetings" },
+      { id: "requests", label: "Requests", icon: MessageCircle, description: "File a formal request with your marketing team and track it" },
     ],
   },
   {
@@ -47,7 +44,6 @@ const sections = [
     items: [
       { id: "approvals", label: "Approvals", icon: FileCheck, description: "Review and approve content" },
       { id: "deliverables", label: "Deliverables", icon: Package, description: "Access completed work" },
-      { id: "documents", label: "Documents", icon: FolderOpen, description: "View, download, and sign your files and agreements" },
     ],
   },
   {
@@ -178,15 +174,6 @@ export function ClientHelpTab({ onStartTour, onNavigate }: ClientHelpTabProps) {
             >
               <Mail className="h-4 w-4" />
               Email Us
-            </Button>
-            <Button
-              variant="outline"
-              className="gap-2 rounded-xl"
-              onClick={() => onNavigate?.("meetings")}
-              disabled={!onNavigate}
-            >
-              <Phone className="h-4 w-4" />
-              Schedule Call
             </Button>
           </div>
         </CardContent>

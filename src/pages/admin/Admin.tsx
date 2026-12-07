@@ -43,13 +43,8 @@ import { QuickActionsPanel } from "@/components/admin/core/QuickActionsPanel";
 import PipelineDashboard from "@/components/admin/sales/PipelineDashboard";
 import AutomationAlertsPanel from "@/components/admin/workflow/AutomationAlertsPanel";
 import { WordPressSitesPanel } from "@/components/admin/workflow/WordPressSitesPanel";
-import ClientDocumentsPanel from "@/components/admin/clients/ClientDocumentsPanel";
-import ClientMessagesAdminPanel from "@/components/admin/clients/ClientMessagesAdminPanel";
-import ClientMeetingsAdminPanel from "@/components/admin/clients/ClientMeetingsAdminPanel";
 import ClientRequestsAdminPanel from "@/components/admin/clients/ClientRequestsAdminPanel";
 import BrandAssetsAdminPanel from "@/components/admin/content/BrandAssetsAdminPanel";
-import TeamDirectoryPanel from "@/components/admin/misc/TeamDirectoryPanel";
-import { ServiceAgreementsPanel } from "@/components/admin/sales/ServiceAgreementsPanel";
 import { ClientAnalyticsAdminPanel } from "@/components/admin/clients/ClientAnalyticsAdminPanel";
 import { ClientInvoicesAdminPanel } from "@/components/admin/clients/ClientInvoicesAdminPanel";
 import { ClientProjectsAdminPanel } from "@/components/admin/clients/ClientProjectsAdminPanel";
@@ -62,10 +57,7 @@ import { WorkPanel } from "@/components/admin/content/WorkPanel";
 import { GoogleReviewEngine } from "@/components/admin/content/GoogleReviewEngine";
 import LeadScoringPanel from "@/components/admin/sales/LeadScoringPanel";
 import ProspectEnginePanel from "@/components/admin/sales/ProspectEnginePanel";
-import CaseStudyBuilderPanel from "@/components/admin/content/CaseStudyBuilderPanel";
 import ClientHealthDashboard from "@/components/admin/clients/ClientHealthDashboard";
-import QualityAssurancePanel from "@/components/admin/misc/QualityAssurancePanel";
-import BeforeAfterShowcasePanel from "@/components/admin/content/BeforeAfterShowcasePanel";
 import SocialMediaPostsPanel from "@/components/admin/content/SocialMediaPostsPanel";
 import FeatureGuidePanel from "@/components/admin/core/FeatureGuidePanel";
 import ClientProgressTracker from "@/components/admin/clients/ClientProgressTracker";
@@ -1375,30 +1367,6 @@ const AdminInner = () => {
     </div>
   );
 
-  // Case Studies and Before/After Showcase share one nav destination -- same
-  // "activeSection IS the tab state" composition pattern as the Leads hub above.
-  const salesHubMode: "case-studies" | "before-after" =
-    activeSection === "before-after" ? "before-after" : "case-studies";
-
-  const renderSalesHub = () => (
-    <div className="space-y-4">
-      <Tabs
-        value={salesHubMode}
-        onValueChange={(v) => {
-          if (v === "case-studies") setActiveSection("case-studies");
-          else if (v === "before-after") setActiveSection("before-after");
-        }}
-      >
-        <TabsList>
-          <TabsTrigger value="case-studies">Case Studies</TabsTrigger>
-          <TabsTrigger value="before-after">Before / After</TabsTrigger>
-        </TabsList>
-      </Tabs>
-      {salesHubMode === "case-studies" && <CaseStudyBuilderPanel />}
-      {salesHubMode === "before-after" && <BeforeAfterShowcasePanel />}
-    </div>
-  );
-
   const renderActiveSection = () => {
     switch (activeSection) {
       case "automation-center":
@@ -1447,22 +1415,12 @@ const AdminInner = () => {
         return <ClientAnalyticsAdminPanel clientId={selectedClient?.id} />;
       case "client-invoices":
         return <ClientInvoicesAdminPanel clientId={selectedClient?.id} />;
-      case "client-documents":
-        return <ClientDocumentsPanel clientId={selectedClient?.id} adminPassword={storedPassword} />;
-      case "client-messages":
-        return <ClientMessagesAdminPanel clientId={selectedClient?.id} />;
-      case "client-meetings":
-        return <ClientMeetingsAdminPanel clientId={selectedClient?.id} />;
       case "client-requests":
         return <ClientRequestsAdminPanel clientId={selectedClient?.id} />;
       case "brand-assets":
         return <BrandAssetsAdminPanel clientId={selectedClient?.id} />;
-      case "team-directory":
-        return <TeamDirectoryPanel adminPassword={storedPassword} />;
       case "deliverables":
         return <WorkPanel clientId={selectedClient?.id} adminPassword={storedPassword} />;
-      case "service-agreements":
-        return <ServiceAgreementsPanel />;
       case "sops":
         return <SOPManagementPanel />;
       case "automation":
@@ -1486,13 +1444,8 @@ const AdminInner = () => {
         return <ProspectEnginePanel />;
       case "lead-scoring":
         return renderLeadsHub();
-      case "case-studies":
-      case "before-after":
-        return renderSalesHub();
       case "client-health":
         return <ClientHealthDashboard />;
-      case "quality-assurance":
-        return <QualityAssurancePanel />;
       case "social-posts":
         return <SocialMediaPostsPanel />;
       case "settings":
@@ -1509,9 +1462,6 @@ const AdminInner = () => {
       "client-projects": "Client Projects",
       deliverables: "Deliverables",
       approvals: "Approvals",
-      "client-messages": "Client Messages",
-      "client-meetings": "Client Meetings",
-      "client-documents": "Client Documents",
       "client-invoices": "Client Invoices",
       contacts: "Leads",
       "gap-analysis": "Leads",
@@ -1525,10 +1475,8 @@ const AdminInner = () => {
       onboarding: "Client Onboarding",
       "review-engine": "Review Engine",
       integrations: "Integrations",
-      "team-directory": "Team",
       "task-templates": "Task Templates",
       "brand-assets": "Brand Assets",
-      "service-agreements": "Service Agreements",
       settings: "Admin Settings",
       // Legacy titles for backward compatibility
       pipeline: "Pipeline Dashboard",
@@ -1541,10 +1489,7 @@ const AdminInner = () => {
       "activity-feed": "Activity Feed",
       "feature-guide": "Feature Guide",
       "quick-actions": "Quick Actions",
-      "before-after": "Before & After Showcase",
-      "case-studies": "Case Study Builder",
       "seo-dashboard": "SEO",
-      "quality-assurance": "AI Quality Assurance",
       "prospect-engine": "Prospect Engine",
       "lead-scoring": "AI Lead Scoring",
       "client-analytics": "Client Analytics",
@@ -1563,14 +1508,13 @@ const AdminInner = () => {
     "home", "pipeline", "contacts", "gap-analysis", "pdf-leads", "quick-scans",
     "emails", "templates", "sequences", "campaigns", "alerts", "wordpress-sites", "ai-spend",
     "sops", "task-templates", "settings", "analytics", "feature-guide",
-    "clients", "team-directory", "integrations",
+    "clients", "integrations",
     "quick-actions", "activity-feed",
     "prospect-engine",
     "lead-scoring", "automation",
     "automation-center", "client-health",
     "onboarding", "social-posts", "seo-dashboard",
-    "review-engine", "case-studies", "before-after",
-    "quality-assurance", // Agent office sections — show all clients' work, no client selection required
+    "review-engine",
     "deliverables", "approvals", "content-review", "reports-review",
   ];
 

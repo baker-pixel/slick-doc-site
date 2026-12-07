@@ -18,7 +18,6 @@ import {
   HelpCircle,
   Search,
   Bell,
-  UserCog,
   Radar,
   Activity,
   LayoutDashboard,
@@ -47,9 +46,6 @@ export type AdminSection =
   | "client-projects"
   | "deliverables"
   | "approvals"
-  | "client-messages"
-  | "client-meetings"
-  | "client-documents"
   | "client-invoices"
   | "contacts"
   | "gap-analysis"
@@ -61,10 +57,8 @@ export type AdminSection =
   | "onboarding"
   | "review-engine"
   | "integrations"
-  | "team-directory"
   | "task-templates"
   | "brand-assets"
-  | "service-agreements"
   | "settings"
   // Legacy sections kept for routing compatibility
   | "pipeline"
@@ -78,9 +72,6 @@ export type AdminSection =
   | "activity-feed"
   | "feature-guide"
   | "quick-actions"
-  | "before-after"
-  | "case-studies"
-  | "quality-assurance"
   | "lead-scoring"
   | "client-analytics"
   | "client-requests"
@@ -140,15 +131,12 @@ const monitoringItems: NavItem[] = [
 // GROWTH: OrangeDoor's own top-of-funnel -- people who submitted the marketing
 // site's form/quick-scan or downloaded a PDF. Not to be confused with
 // "Prospecting" above, which is a client's own cold-outreach candidates.
-// (Sales hub -- case studies / before-after -- is hidden: unused.
-// Its routes still work.)
 const growthItems: NavItem[] = [
   { id: "contacts", label: "Our leads", icon: Contact, matchIds: ["gap-analysis", "pdf-leads", "quick-scans", "pipeline", "lead-scoring"] },
 ];
 
 // ADMIN
 const adminItems: NavItem[] = [
-  { id: "team-directory", label: "Team", icon: UserCog },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 

@@ -9,8 +9,6 @@ import {
   AlertTriangle, 
   TrendingUp,
   FileText,
-  MessageSquare,
-  Calendar,
   ArrowRight,
   Activity,
   ChevronDown,
@@ -32,8 +30,6 @@ interface DashboardStats {
   onboardingClients: number;
   stillOnboarding: number;
   pendingDeliverables: number;
-  unreadMessages: number;
-  upcomingMeetings: number;
   recentActivity: Array<{
     id: string;
     title: string;
@@ -67,8 +63,6 @@ export function AdminHomeDashboard({
     onboardingClients: 0,
     stillOnboarding: 0,
     pendingDeliverables: 0,
-    unreadMessages: 0,
-    upcomingMeetings: 0,
     recentActivity: [],
     clientsNeedingAttention: [],
   });
@@ -95,7 +89,7 @@ export function AdminHomeDashboard({
       }, 500);
     };
     let channel = supabase.channel("admin-home-live");
-    for (const table of ["client_accounts", "client_workflows", "deliverables", "client_messages", "client_meetings", "activity_feed"]) {
+    for (const table of ["client_accounts", "client_workflows", "deliverables", "activity_feed"]) {
       channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     }
     channel.subscribe();
@@ -132,21 +126,6 @@ export function AdminHomeDashboard({
         .from("deliverables")
         .select("id, status");
 
-      // Fetch messages
-      const { data: messages } = await supabase
-        .from("client_messages")
-        .select("id, is_read, sender_type")
-        .eq("sender_type", "client")
-        .eq("is_read", false);
-
-      // Fetch upcoming meetings
-      const { data: meetings } = await supabase
-        .from("client_meetings")
-        .select("id, scheduled_at")
-        .gte("scheduled_at", new Date().toISOString())
-        .order("scheduled_at", { ascending: true })
-        .limit(5);
-
       // Fetch recent activity
       const { data: activity } = await supabase
         .from("activity_feed")
@@ -177,8 +156,6 @@ export function AdminHomeDashboard({
         onboardingClients: clients?.filter(c => c.status === "onboarding").length || 0,
         stillOnboarding: workflowByClient.size,
         pendingDeliverables: deliverables?.filter(d => d.status === "pending").length || 0,
-        unreadMessages: messages?.length || 0,
-        upcomingMeetings: meetings?.length || 0,
         recentActivity: activity || [],
         clientsNeedingAttention,
       });
@@ -233,7 +210,7 @@ export function AdminHomeDashboard({
       </div>
 
       {/* Quick Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => onNavigateToSection("clients")}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -271,20 +248,6 @@ export function AdminHomeDashboard({
               <div>
                 <p className="text-2xl font-bold">{stats.pendingDeliverables}</p>
                 <p className="text-xs text-muted-foreground">Pending Reviews</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => onNavigateToSection("client-messages")}>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/30">
-                <MessageSquare className="w-5 h-5 text-green-600 dark:text-green-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.unreadMessages}</p>
-                <p className="text-xs text-muted-foreground">Unread Messages</p>
               </div>
             </div>
           </CardContent>
@@ -369,7 +332,7 @@ export function AdminHomeDashboard({
           <CardTitle className="text-base">Quick Actions</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <Button variant="outline" className="h-auto py-4 flex-col gap-2" onClick={() => onNavigateToSection("pipeline")}>
               <TrendingUp className="w-5 h-5" />
               <span className="text-xs">Pipeline</span>
@@ -377,10 +340,6 @@ export function AdminHomeDashboard({
             <Button variant="outline" className="h-auto py-4 flex-col gap-2" onClick={() => onNavigateToSection("contacts")}>
               <Users className="w-5 h-5" />
               <span className="text-xs">Leads</span>
-            </Button>
-            <Button variant="outline" className="h-auto py-4 flex-col gap-2" onClick={() => onNavigateToSection("client-meetings")}>
-              <Calendar className="w-5 h-5" />
-              <span className="text-xs">Meetings</span>
             </Button>
             <Button variant="outline" className="h-auto py-4 flex-col gap-2" onClick={() => onNavigateToSection("alerts")}>
               <AlertTriangle className="w-5 h-5" />

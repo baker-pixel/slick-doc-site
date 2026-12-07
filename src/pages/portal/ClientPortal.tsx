@@ -20,16 +20,13 @@ import ClientProjectsTab from "@/components/client-portal/ClientProjectsTab";
 import ClientContentApprovalTab from "@/components/client-portal/ClientContentApprovalTab";
 import ClientAnalyticsTab from "@/components/client-portal/ClientAnalyticsTab";
 import ClientInvoicesTab from "@/components/client-portal/ClientInvoicesTab";
-import ClientDocumentsTab from "@/components/client-portal/ClientDocumentsTab";
-import ClientMessagesTab from "@/components/client-portal/ClientMessagesTab";
-import ClientMeetingsTab from "@/components/client-portal/ClientMeetingsTab";
+import ClientRequestsTab from "@/components/client-portal/ClientRequestsTab";
 import ClientBrandAssetsTab from "@/components/client-portal/ClientBrandAssetsTab";
 import { ClientActivityTab } from "@/components/client-portal/ClientActivityTab";
 import { ClientDeliverablesTab } from "@/components/client-portal/ClientDeliverablesTab";
 import ClientNotificationsTab from "@/components/client-portal/ClientNotificationsTab";
 import { ClientHelpTab } from "@/components/client-portal/ClientHelpTab";
 import { ClientSettingsTab } from "@/components/client-portal/ClientSettingsTab";
-import { ClientLearningHubTab } from "@/components/client-portal/ClientLearningHubTab";
 import { SocialMediaTab } from "@/components/client-portal/SocialMediaTab";
 import { ClientCalendarTab } from "@/components/client-portal/ClientCalendarTab";
 import { ClientSeoTab } from "@/components/client-portal/ClientSeoTab";
@@ -57,11 +54,9 @@ const tabTitles: Record<PortalTab, string> = {
   activity: "Home",
   notifications: "Wins & Updates",
   projects: "Your Agents",
-  messages: "Messages",
-  meetings: "Meetings",
+  requests: "Requests",
   approvals: "Content Approvals",
   deliverables: "Deliverables",
-  documents: "Documents",
   brand: "Brand Assets",
   social: "Social & Accounts",
   prospects: "Lead Outreach",
@@ -69,20 +64,22 @@ const tabTitles: Record<PortalTab, string> = {
   invoices: "Invoices",
   help: "Help & Guide",
   settings: "Settings",
-  learning: "Learning Hub",
   calendar: "Content Calendar",
   seo: "SEO Health",
 };
+
+// A saved landing page can name a tab that no longer exists (the old Messages / Meetings tabs):
+// fall back to Home instead of rendering nothing.
+const validLandingTab = (saved: string | null | undefined): PortalTab =>
+  saved && saved in tabTitles ? (saved as PortalTab) : "activity";
 
 const tabDescriptions: Record<PortalTab, string> = {
   activity: "See recent activity on your account",
   notifications: "Celebrate your wins and stay updated",
   projects: "Meet the agents working on your marketing",
-  messages: "Chat with your marketing team, or file a formal request",
-  meetings: "Schedule and manage your meetings",
+  requests: "File a formal request with your marketing team and track it",
   approvals: "Review and approve content",
   deliverables: "Access your completed deliverables",
-  documents: "View, download, and sign your documents",
   brand: "Access your brand assets and guidelines",
   social: "Create, schedule, and manage social media posts with AI",
   prospects: "View the outreach pipeline Orange Door is running for your business",
@@ -90,7 +87,6 @@ const tabDescriptions: Record<PortalTab, string> = {
   invoices: "Manage billing and payments",
   help: "Learn how to use your portal",
   settings: "Customize your portal experience",
-  learning: "Educational resources to grow your marketing knowledge",
   calendar: "View your upcoming content schedule",
   seo: "Track your site's SEO health and apply AI-generated fixes",
 };
@@ -116,7 +112,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
   const [portalUser, setPortalUser] = useState<ClientPortalUser | null>(null);
   const [clientAccount, setClientAccount] = useState<ClientAccount | null>(null);
   
-  const [badgeCounts, setBadgeCounts] = useState<BadgeCounts>({ notifications: 0, messages: 0, approvals: 0 });
+  const [badgeCounts, setBadgeCounts] = useState<BadgeCounts>({ notifications: 0, approvals: 0 });
   const [showTour, setShowTour] = useState(false);
   
   // Portal preferences hook
@@ -126,7 +122,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
   const [activeTab, setActiveTab] = useState<PortalTab>(
     searchParams.get("tab") === "invoices" ? "invoices"
       : searchParams.get("tab") === "analytics" ? "analytics"
-      : preferences.default_landing_page || "activity",
+      : validLandingTab(preferences.default_landing_page),
   );
   // When navigating to social from the onboarding activity tab, open to Connected Accounts
   const [socialInitialTab, setSocialInitialTab] = useState<"composer" | "accounts">("accounts");
@@ -277,14 +273,9 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
   }, []);
 
   const loadBadgeCounts = async (clientAccountId: string) => {
-    const [notifCount, messagesCount, approvalsCount] = await Promise.all([
+    const [notifCount, approvalsCount] = await Promise.all([
       supabase
         .from("client_notifications")
-        .select("*", { count: "exact", head: true })
-        .eq("client_account_id", clientAccountId)
-        .eq("is_read", false),
-      supabase
-        .from("client_messages")
         .select("*", { count: "exact", head: true })
         .eq("client_account_id", clientAccountId)
         .eq("is_read", false),
@@ -297,7 +288,6 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
 
     setBadgeCounts({
       notifications: notifCount.count || 0,
-      messages: messagesCount.count || 0,
       approvals: approvalsCount.count || 0,
     });
   };
@@ -425,16 +415,15 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
 
   /**
    * Tier-to-feature mapping for soft gating:
-   * Foundation: activity, projects, messages (incl. formal requests), deliverables,
-   *             analytics, calendar, notifications, meetings, documents, invoices, help,
+   * Foundation: activity, projects, requests, deliverables,
+   *             analytics, calendar, notifications, invoices, help,
    *             settings, brand, social, approvals (all three required by onboarding
    *             steps -- "Verify Brand Assets", "Connect Social Accounts", "Approve Your
    *             First Content Draft" -- that every tier's workflow chain includes. Gating
    *             them behind Growth locked Foundation clients out of their own onboarding,
    *             and permanently out of reviewing/approving the content tierPolicy already
    *             generates for them post-onboarding.)
-   * Growth:     + access, integrations, learning
-   * Transformation: + agreements (shown inline inside Documents)
+   * Growth / Transformation: no extra portal tabs beyond Foundation.
    */
   const gate = (
     requiredTier: ClientTier,
@@ -474,14 +463,10 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
         return <ClientNotificationsTab clientAccountId={portalUser.client_account_id} />;
       case "projects":
         return <ClientProjectsTab clientAccountId={portalUser.client_account_id} onNavigateToTab={handleTabChange} />;
-      case "messages":
-        return <ClientMessagesTab clientAccountId={portalUser.client_account_id} clientName={clientName} />;
-      case "meetings":
-        return <ClientMeetingsTab clientAccountId={portalUser.client_account_id} clientName={clientName} />;
+      case "requests":
+        return <ClientRequestsTab clientAccountId={portalUser.client_account_id} />;
       case "deliverables":
         return <ClientDeliverablesTab clientAccountId={portalUser.client_account_id} />;
-      case "documents":
-        return <ClientDocumentsTab clientAccountId={portalUser.client_account_id} clientTier={tier} />;
       case "brand":
         return <ClientBrandAssetsTab clientAccountId={portalUser.client_account_id} onTabChange={(tab) => handleTabChange(tab as PortalTab)} onOpenBrandVoice={openBrandVoice} />;
       case "social":
@@ -509,8 +494,6 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
         );
       case "approvals":
         return <ClientContentApprovalTab clientAccountId={portalUser.client_account_id} onTabChange={(tab) => handleTabChange(tab as PortalTab)} onOpenBrandVoice={openBrandVoice} />;
-      case "learning":
-        return gate("growth", "Learning Hub", "Guides and resources to get the most out of your marketing.", <ClientLearningHubTab clientAccountId={portalUser.client_account_id} />);
       default:
         return (
           <ClientActivityTab

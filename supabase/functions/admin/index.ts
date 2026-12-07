@@ -42,15 +42,15 @@ Deno.serve(async (req) => {
     // (user_roles, admin_settings, client_portal_users, oauth tokens, etc.).
     const ALLOWED_TABLES = new Set([
       "contact_submissions", "gap_analysis_submissions", "pdf_leads",
-      "client_accounts", "client_meetings", "client_projects", "client_tasks",
+      "client_accounts", "client_projects", "client_tasks",
       "client_onboarding", "content_calendar", "deliverables",
       "email_cleanup_log", "email_logs", "email_queue", "email_sequences",
       "pipeline_stages", "project_milestones", "automation_alerts",
       "workflow_steps", "client_oauth_tokens",
       "generated_content", "client_reports", "sop_documents",
-      "client_documents", "client_notifications", "case_studies",
-      "team_members", "ai_fixes", "wp_fix_queue", "prospects", "seo_audits",
-      "before_after_showcases", "client_competitors",
+      "client_notifications",
+      "ai_fixes", "wp_fix_queue", "prospects", "seo_audits",
+      "client_competitors",
     ]);
     if (table && !ALLOWED_TABLES.has(table)) {
       console.warn(`Admin action blocked: table "${table}" not in whitelist`);
@@ -108,66 +108,6 @@ Deno.serve(async (req) => {
             ...(authorizedUserId ? { password: adminPassword } : {}),
             ...(sharedTokenHash ? { token_hash: sharedTokenHash } : {}),
           }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      case "create_meeting": {
-        const {
-          client_account_id,
-          title,
-          scheduled_at,
-          meeting_type = "kickoff",
-          duration_minutes = 60,
-          meeting_link = null,
-          description = null,
-          notes = null,
-        } = data || {};
-
-        if (!client_account_id || !title || !scheduled_at) {
-          return new Response(
-            JSON.stringify({ error: "client_account_id, title, and scheduled_at are required" }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        const { data: meeting, error } = await supabase
-          .from("client_meetings")
-          .insert({
-            client_account_id,
-            title,
-            scheduled_at,
-            meeting_type,
-            duration_minutes,
-            meeting_link,
-            description,
-            notes,
-            status: "scheduled",
-          })
-          .select()
-          .single();
-
-        if (error) throw error;
-
-        // Record kickoff in onboarding + client record (best-effort)
-        await supabase
-          .from("client_onboarding")
-          .upsert(
-            {
-              client_account_id,
-              kickoff_scheduled_at: scheduled_at,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "client_account_id" }
-          );
-
-        await supabase
-          .from("client_accounts")
-          .update({ kickoff_scheduled_at: scheduled_at })
-          .eq("id", client_account_id);
-
-        return new Response(
-          JSON.stringify({ data: meeting }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -999,75 +939,6 @@ Deno.serve(async (req) => {
         );
       }
 
-      case "send_message": {
-        const { client_account_id, message, sender_name } = data || {};
-        
-        if (!client_account_id || !message) {
-          return new Response(
-            JSON.stringify({ error: "client_account_id and message are required" }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        const { data: newMessage, error: insertError } = await supabase
-          .from("client_messages")
-          .insert({
-            client_account_id,
-            sender_type: "agency",
-            sender_name: sender_name || "Agency Team",
-            message,
-            is_read: false,
-          })
-          .select()
-          .single();
-
-        if (insertError) throw insertError;
-
-        console.log(`Sent message to client ${client_account_id}`);
-        return new Response(
-          JSON.stringify({ data: newMessage }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      case "mark_message_read": {
-        const { error: updateError } = await supabase
-          .from("client_messages")
-          .update({ is_read: true })
-          .eq("id", id);
-
-        if (updateError) throw updateError;
-
-        return new Response(
-          JSON.stringify({ success: true }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      case "get_messages": {
-        const { client_account_id } = data || {};
-        
-        if (!client_account_id) {
-          return new Response(
-            JSON.stringify({ error: "client_account_id is required" }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        const { data: messagesData, error: messagesError } = await supabase
-          .from("client_messages")
-          .select("*")
-          .eq("client_account_id", client_account_id)
-          .order("created_at", { ascending: true });
-
-        if (messagesError) throw messagesError;
-
-        return new Response(
-          JSON.stringify({ data: messagesData }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
       case "get_requests": {
         const { data: requestsData, error: requestsError } = await supabase
           .from("client_requests")
@@ -1285,96 +1156,6 @@ Deno.serve(async (req) => {
         if (deleteError) throw deleteError;
 
         console.log(`Deleted activity ${id}`);
-        return new Response(
-          JSON.stringify({ success: true }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      case "list_team_members": {
-        const { data: members, error } = await supabase
-          .from("team_members")
-          .select("*")
-          .order("display_order", { ascending: true });
-        
-        if (error) throw error;
-        return new Response(
-          JSON.stringify({ data: members }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      case "create_team_member": {
-        const { name, role, email, phone, photo_url, bio, specialties, is_active, display_order } = data || {};
-        
-        if (!name || !role) {
-          return new Response(
-            JSON.stringify({ error: "name and role are required" }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        const { data: member, error } = await supabase
-          .from("team_members")
-          .insert({
-            name,
-            role,
-            email: email || null,
-            phone: phone || null,
-            photo_url: photo_url || null,
-            bio: bio || null,
-            specialties: specialties || [],
-            is_active: is_active ?? true,
-            display_order: display_order || 0,
-          })
-          .select()
-          .single();
-
-        if (error) throw error;
-        console.log(`Created team member: ${name}`);
-        return new Response(
-          JSON.stringify({ data: member }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      case "update_team_member": {
-        const { name, role, email, phone, photo_url, bio, specialties, is_active, display_order } = data || {};
-
-        const { data: member, error } = await supabase
-          .from("team_members")
-          .update({
-            name,
-            role,
-            email: email || null,
-            phone: phone || null,
-            photo_url: photo_url || null,
-            bio: bio || null,
-            specialties: specialties || [],
-            is_active: is_active ?? true,
-            display_order: display_order || 0,
-          })
-          .eq("id", id)
-          .select()
-          .single();
-
-        if (error) throw error;
-        console.log(`Updated team member: ${id}`);
-        return new Response(
-          JSON.stringify({ data: member }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      case "delete_team_member": {
-        const { error: deleteError } = await supabase
-          .from("team_members")
-          .delete()
-          .eq("id", id);
-
-        if (deleteError) throw deleteError;
-
-        console.log(`Deleted team member ${id}`);
         return new Response(
           JSON.stringify({ success: true }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }

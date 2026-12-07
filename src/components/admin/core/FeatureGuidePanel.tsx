@@ -27,8 +27,6 @@ import {
   BookOpen,
   HeartPulse,
   Wand2,
-  ShieldCheck,
-  GitCompare,
   Brain,
   List,
   ClipboardCheck,
@@ -425,25 +423,6 @@ const features: FeatureInfo[] = [
     status: "active"
   },
   {
-    id: "case-studies",
-    name: "Case Study Builder",
-    icon: BookOpen,
-    category: "automation",
-    description: "Build compelling case studies from client data with AI-generated narratives and results visualization.",
-    capabilities: [
-      "AI narrative generation",
-      "Results visualization",
-      "Template-based creation",
-      "Export options"
-    ],
-    useCases: [
-      "Create sales materials",
-      "Document client successes",
-      "Build portfolio"
-    ],
-    status: "active"
-  },
-  {
     id: "client-health",
     name: "Client Health Dashboard",
     icon: HeartPulse,
@@ -459,44 +438,6 @@ const features: FeatureInfo[] = [
       "Identify at-risk clients",
       "Prioritize client attention",
       "Reduce churn"
-    ],
-    status: "active"
-  },
-  {
-    id: "quality-assurance",
-    name: "AI Quality Assurance",
-    icon: ShieldCheck,
-    category: "automation",
-    description: "Automated QA checks for broken links, spelling/grammar, missing metadata, mobile layout issues, accessibility problems, and load times.",
-    capabilities: [
-      "Automated site scanning",
-      "Issue categorization",
-      "Fix suggestions",
-      "Scheduled audits"
-    ],
-    useCases: [
-      "Catch issues before clients do",
-      "Maintain quality standards",
-      "Speed up QA process"
-    ],
-    status: "active"
-  },
-  {
-    id: "before-after",
-    name: "Before & After Showcase",
-    icon: GitCompare,
-    category: "automation",
-    description: "Create visual before/after comparisons of client websites with screenshots, stats, and improvement highlights.",
-    capabilities: [
-      "Screenshot comparison",
-      "Stat visualization",
-      "Improvement tracking",
-      "Public/private sharing"
-    ],
-    useCases: [
-      "Create sales materials",
-      "Document project impact",
-      "Build client confidence"
     ],
     status: "active"
   },

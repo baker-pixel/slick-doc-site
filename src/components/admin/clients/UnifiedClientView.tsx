@@ -61,15 +61,6 @@ interface Deliverable {
   submitted_at: string;
 }
 
-interface Message {
-  id: string;
-  message: string;
-  sender_type: string;
-  sender_name: string | null;
-  is_read: boolean;
-  created_at: string;
-}
-
 interface Project {
   id: string;
   kind: string;
@@ -94,14 +85,6 @@ interface Milestone {
   sort_order: number;
 }
 
-interface Meeting {
-  id: string;
-  title: string;
-  scheduled_at: string;
-  status: string;
-  meeting_type: string;
-}
-
 interface Competitor {
   id: string;
   name: string;
@@ -111,17 +94,13 @@ interface Competitor {
 
 export function UnifiedClientView({ client, adminPassword, onNavigateToSection }: UnifiedClientViewProps) {
   const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
-  const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [competitors, setCompetitors] = useState<Competitor[]>([]);
   const [newCompetitorDomain, setNewCompetitorDomain] = useState("");
   const [newCompetitorName, setNewCompetitorName] = useState("");
   const [addingCompetitor, setAddingCompetitor] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [newMessage, setNewMessage] = useState("");
-  const [sendingMessage, setSendingMessage] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
   const [triggeringDiscovery, setTriggeringDiscovery] = useState(false);
   const [expandedProject, setExpandedProject] = useState<string | null>(null);
@@ -134,10 +113,8 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
     setIsLoading(true);
     await Promise.all([
       fetchDeliverables(),
-      fetchMessages(),
       fetchProjects(),
       fetchMilestones(),
-      fetchMeetings(),
       fetchCompetitors(),
     ]);
     setIsLoading(false);
@@ -158,21 +135,6 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
     } else {
       const msg = await getEdgeErrorMessage(res.error, res.data);
       toast({ title: "Failed to load deliverables", description: msg ? friendlyEdgeMessage(msg) : "Something went wrong", variant: "destructive" });
-    }
-  };
-
-  const fetchMessages = async () => {
-    const res = await supabase.functions.invoke("admin", {
-      body: { action: "get_messages", password: adminPassword, data: { client_account_id: client.id } },
-    });
-
-    if (!res.error) {
-      const rows = (res.data?.data || []) as Message[];
-      // API returns ascending; store as newest first
-      setMessages(rows.slice().reverse());
-    } else {
-      const msg = await getEdgeErrorMessage(res.error, res.data);
-      toast({ title: "Failed to load messages", description: msg ? friendlyEdgeMessage(msg) : "Something went wrong", variant: "destructive" });
     }
   };
 
@@ -215,26 +177,6 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
 
   const getProjectMilestones = (projectId: string) => {
     return milestones.filter((m) => m.project_id === projectId);
-  };
-
-  const fetchMeetings = async () => {
-    const res = await supabase.functions.invoke("admin", {
-      body: { action: "list", table: "client_meetings", password: adminPassword },
-    });
-
-    if (!res.error) {
-      const rows = (res.data?.data || []) as any[];
-      const upcoming = rows
-        .filter((m) => m.client_account_id === client.id)
-        .filter((m) => new Date(m.scheduled_at) >= new Date())
-        .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime())
-        .slice(0, 5);
-
-      setMeetings(upcoming);
-    } else {
-      const msg = await getEdgeErrorMessage(res.error, res.data);
-      toast({ title: "Failed to load meetings", description: msg ? friendlyEdgeMessage(msg) : "Something went wrong", variant: "destructive" });
-    }
   };
 
   const fetchCompetitors = async () => {
@@ -313,19 +255,6 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
     }
   };
 
-  const markMessageRead = async (messageId: string) => {
-    await supabase.functions.invoke("admin", {
-      body: {
-        action: "update",
-        table: "client_messages",
-        id: messageId,
-        data: { is_read: true },
-        password: adminPassword,
-      },
-    });
-    fetchMessages();
-  };
-
   const updateProjectProgress = async (projectId: string, progress: number) => {
     const res = await supabase.functions.invoke("admin", {
       body: {
@@ -370,37 +299,8 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
     setTriggeringDiscovery(false);
   };
 
-  const sendMessage = async () => {
-    if (!newMessage.trim()) return;
-    setSendingMessage(true);
-
-    const res = await supabase.functions.invoke("admin", {
-      body: {
-        action: "send_message",
-        password: adminPassword,
-        data: {
-          client_account_id: client.id,
-          message: newMessage,
-          sender_name: "Agency Team",
-        },
-      },
-    });
-
-    if (!res.error) {
-      setNewMessage("");
-      fetchMessages();
-      toast({ title: "Message sent!" });
-    } else {
-      const msg = await getEdgeErrorMessage(res.error, res.data);
-      toast({ title: "Failed to send message", description: msg ? friendlyEdgeMessage(msg) : "Something went wrong", variant: "destructive" });
-    }
-
-    setSendingMessage(false);
-  };
-
   // Stats
   const pendingDeliverables = deliverables.filter((d) => d.status === "pending_review").length;
-  const unreadMessages = messages.filter((m) => !m.is_read && m.sender_type === "client").length;
   const activeProjects = projects.filter((p) => p.status === "in_progress").length;
 
   if (isLoading) {
@@ -414,7 +314,7 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
   return (
     <div className="space-y-6">
       {/* Quick Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card className={cn("cursor-pointer hover:border-primary/50", activeTab === "deliverables" && "border-primary")} onClick={() => setActiveTab("deliverables")}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -429,19 +329,6 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
           </CardContent>
         </Card>
 
-        <Card className={cn("cursor-pointer hover:border-primary/50", activeTab === "messages" && "border-primary")} onClick={() => setActiveTab("messages")}>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className={cn("p-2 rounded-lg", unreadMessages > 0 ? "bg-red-100 text-red-700" : "bg-muted")}>
-                <MessageSquare className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{unreadMessages}</p>
-                <p className="text-xs text-muted-foreground">Unread Messages</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
 
         <Card className={cn("cursor-pointer hover:border-primary/50", activeTab === "projects" && "border-primary")} onClick={() => setActiveTab("projects")}>
           <CardContent className="p-4">
@@ -460,7 +347,7 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
 
       {/* Main Content Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="overview" className="gap-2">
             <BarChart3 className="w-4 h-4" />
             <span className="hidden sm:inline">Overview</span>
@@ -468,11 +355,6 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
           <TabsTrigger value="deliverables" className="gap-2">
             <Package className="w-4 h-4" />
             <span className="hidden sm:inline">Deliverables</span>
-          </TabsTrigger>
-          <TabsTrigger value="messages" className="gap-2">
-            <MessageSquare className="w-4 h-4" />
-            <span className="hidden sm:inline">Messages</span>
-            {unreadMessages > 0 && <Badge variant="destructive" className="ml-1">{unreadMessages}</Badge>}
           </TabsTrigger>
           <TabsTrigger value="projects" className="gap-2">
             <FolderKanban className="w-4 h-4" />
@@ -483,42 +365,6 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
         {/* Overview Tab */}
         <TabsContent value="overview" className="space-y-4">
           <div className="grid md:grid-cols-2 gap-4">
-            {/* Upcoming Meetings */}
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <Calendar className="w-4 h-4" />
-                    Upcoming Meetings
-                  </CardTitle>
-                  {onNavigateToSection && (
-                    <Button variant="ghost" size="sm" onClick={() => onNavigateToSection("client-meetings")} className="gap-1 text-xs">
-                      View All <ExternalLink className="w-3 h-3" />
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent>
-                {meetings.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No upcoming meetings</p>
-                ) : (
-                  <div className="space-y-2">
-                    {meetings.slice(0, 3).map((meeting) => (
-                      <div key={meeting.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted transition-colors" onClick={() => onNavigateToSection?.("client-meetings")}>
-                        <div>
-                          <p className="text-sm font-medium">{meeting.title}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {format(new Date(meeting.scheduled_at), "MMM d, h:mm a")}
-                          </p>
-                        </div>
-                        <Badge variant="outline">{meeting.meeting_type}</Badge>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
             {/* Competitors */}
             <Card>
               <CardHeader className="pb-3">
@@ -561,40 +407,6 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
               </CardContent>
             </Card>
 
-            {/* Recent Activity */}
-            <Card className="md:col-span-2">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">Recent Messages</CardTitle>
-                  {onNavigateToSection && (
-                    <Button variant="ghost" size="sm" onClick={() => onNavigateToSection("client-messages")} className="gap-1 text-xs">
-                      View All <ExternalLink className="w-3 h-3" />
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent>
-                {messages.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No messages yet</p>
-                ) : (
-                  <div className="space-y-3">
-                    {messages.slice(0, 4).map((msg) => (
-                      <div key={msg.id} className={cn("p-3 rounded-lg cursor-pointer hover:opacity-80 transition-opacity", msg.sender_type === "client" ? "bg-muted/50" : "bg-primary/5")} onClick={() => onNavigateToSection?.("client-messages")}>
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-xs font-medium">
-                            {msg.sender_type === "client" ? client.business_name : "Team"}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {format(new Date(msg.created_at), "MMM d, h:mm a")}
-                          </span>
-                        </div>
-                        <p className="text-sm">{msg.message}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
           </div>
         </TabsContent>
 
@@ -655,82 +467,6 @@ export function UnifiedClientView({ client, adminPassword, onNavigateToSection }
                   </div>
                 )}
               </ScrollArea>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Messages Tab */}
-        <TabsContent value="messages">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Messages</CardTitle>
-                {unreadMessages > 0 && (
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => {
-                      messages.filter(m => !m.is_read && m.sender_type === "client").forEach(m => markMessageRead(m.id));
-                    }}
-                    className="gap-1"
-                  >
-                    <Eye className="w-3 h-3" />
-                    Mark all read
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <ScrollArea className="h-[400px] pr-4">
-                {messages.length === 0 ? (
-                  <p className="text-center py-8 text-muted-foreground">No messages yet</p>
-                ) : (
-                  <div className="space-y-3">
-                    {messages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className={cn(
-                          "p-3 rounded-lg relative",
-                          msg.sender_type === "client" ? "bg-muted/50" : "bg-primary/10 ml-8",
-                          !msg.is_read && msg.sender_type === "client" && "border-l-4 border-l-primary"
-                        )}
-                        onClick={() => !msg.is_read && msg.sender_type === "client" && markMessageRead(msg.id)}
-                      >
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-xs font-medium">
-                            {msg.sender_type === "client" ? client.business_name : "Team"}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {format(new Date(msg.created_at), "MMM d, h:mm a")}
-                          </span>
-                          {!msg.is_read && msg.sender_type === "client" && (
-                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">New</Badge>
-                          )}
-                        </div>
-                        <p className="text-sm">{msg.message}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </ScrollArea>
-
-              <div className="flex gap-2 pt-4 border-t">
-                <Textarea
-                  placeholder="Type a message..."
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  className="min-h-[60px]"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      sendMessage();
-                    }
-                  }}
-                />
-                <Button onClick={sendMessage} disabled={sendingMessage || !newMessage.trim()}>
-                  {sendingMessage ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                </Button>
-              </div>
             </CardContent>
           </Card>
         </TabsContent>
