@@ -20,6 +20,11 @@ export interface ClaimInput { kind: string; value: string; source_type: string; 
 const clean = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(clean).filter(Boolean) : []);
 
+/** `never_say` holds both words to avoid ("cheap") and whole instructions ("Always shorten posts"). An instruction is kept
+ * as written; only a bare word or phrase gets the "Never say:" prefix, so an instruction is never inverted. */
+const IMPERATIVE = /^(always|never|do not|don't|dont|avoid|use|write|make|keep|include|mention|stop|ensure|only)\b/i;
+export const ruleText = (entry: string): string => (IMPERATIVE.test(entry.trim()) ? entry.trim() : `Never say: ${entry.trim()}`);
+
 const TONE: Record<string, string> = { professional: "Professional", friendly: "Friendly", casual: "Casual", expert: "Expert and authoritative" };
 
 const CLAIM_SOURCE: Record<string, string> = {
@@ -45,7 +50,7 @@ export function buildKnowledge(account: ProfileInput, claims: ClaimInput[]): Kno
 
   const voice: KnowledgeItem[] = [];
   add(voice, cp.tone ? `Tone: ${TONE[cp.tone] ?? clean(cp.tone)}` : "", "Company Context");
-  for (const n of list(cp.never_say)) add(voice, `Never say: ${n}`, "Company Context");
+  for (const n of list(cp.never_say)) add(voice, ruleText(n), "Company Context");
   // A fact that is also held as a claim is shown once, in "About your business", with its quote and page.
   const claimedFacts = new Set(claims.filter((c) => c.kind === "fact" && (c.status === "active" || c.status === "proposed")).map((c) => clean(c.value).toLowerCase()));
   for (const f of list(cp.verified_facts)) if (!claimedFacts.has(f.toLowerCase())) add(voice, `May state as fact: ${f}`, "Company Context");

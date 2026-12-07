@@ -1,6 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import { planProfileSync } from "./profileClaims.ts";
+import { planProfileSync, ruleText } from "./profileClaims.ts";
+import { ruleText as viewRuleText } from "../../../../src/lib/knowledgeView.ts";
 import { validateClaim } from "./claims.ts";
 
 const ev = (text: string) => ({ text, evidence: [{ url: "https://x.com/about", quote: `quote for ${text}` }] });
@@ -40,4 +41,17 @@ Deno.test("never-say words become rules, and removed profile entries close their
     { id: "keep", kind: "fact", value: "Told by admin", status: "active", data: {} }, // not mirrored from the profile: untouched
   ];
   assertEquals(plan({ held }).close.sort(), ["f", "r"]);
+});
+
+Deno.test("an instruction in never_say is kept as written, a bare word gets the prefix, and the portal agrees", () => {
+  assertEquals(ruleText("Always shorten social posts to be concise"), "Always shorten social posts to be concise");
+  assertEquals(ruleText("Never use a tone that sounds fearful."), "Never use a tone that sounds fearful.");
+  assertEquals(ruleText("cheap"), "Never say: cheap");
+  assertEquals(ruleText("real time tracking is available"), "Never say: real time tracking is available");
+  for (const s of ["Always shorten posts", "Don't use emojis", "cheap", "Avoid jargon"]) assertEquals(viewRuleText(s), ruleText(s));
+  const p = plan({ neverSay: ["Always shorten posts", "cheap"] });
+  assertEquals(p.record.map((r) => r.value), ["Always shorten posts", "Never say: cheap"]);
+  // re-running with those held changes nothing
+  const held = p.record.map((r, i) => ({ id: String(i), kind: "rule", value: r.value, status: "active", data: { mirrors: "never_say" } }));
+  assertEquals(plan({ neverSay: ["Always shorten posts", "cheap"], held }), { record: [], close: [] });
 });
