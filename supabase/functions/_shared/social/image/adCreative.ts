@@ -1,6 +1,6 @@
-import { callAIJson, MODELS } from "../ai/ai.ts";
-import { playbook } from "../playbooks/index.ts";
-import type { ImageReference } from "../ai/gptImage.ts";
+import { callAIJson, MODELS } from "../../ai/ai.ts";
+import { playbook } from "../../playbooks/index.ts";
+import type { ImageReference } from "../../ai/gptImage.ts";
 import type { BrandDesign } from "./brandDesign.ts";
 import { AI_TELLS, CLICHES, REALISM, type CreativeImagePrefs, type CreativeImageResult, type RecentImage, overusedMotifs } from "./creativeImagePrompt.ts";
 

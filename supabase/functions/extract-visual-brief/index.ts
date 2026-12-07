@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkPipelineAuth } from "../_shared/core/auth.ts";
-import { buildVisualBrief } from "../_shared/social/visualBrief.ts";
+import { buildVisualBrief } from "../_shared/social/image/visualBrief.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

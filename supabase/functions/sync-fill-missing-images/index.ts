@@ -1,11 +1,11 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { IMAGE_ELIGIBLE_PLATFORMS, shouldGenerateImage } from "../_shared/social/socialImagePrompt.ts";
-import { buildCreativeImage, loadRecentImageLedger, type RecentImage } from "../_shared/social/creativeImagePrompt.ts";
+import { IMAGE_ELIGIBLE_PLATFORMS, shouldGenerateImage } from "../_shared/social/image/socialImagePrompt.ts";
+import { buildCreativeImage, loadRecentImageLedger, type RecentImage } from "../_shared/social/image/creativeImagePrompt.ts";
 import { editGptImage, generateGptImage, persistGeneratedImage } from "../_shared/ai/gptImage.ts";
-import { adModeOn, buildAdImage, loadAdReferences } from "../_shared/social/adCreative.ts";
+import { adModeOn, buildAdImage, loadAdReferences } from "../_shared/social/image/adCreative.ts";
 import { checkPipelineAuth } from "../_shared/core/auth.ts";
-import { withBrandDesign } from "../_shared/social/brandDesign.ts";
+import { withBrandDesign } from "../_shared/social/image/brandDesign.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
