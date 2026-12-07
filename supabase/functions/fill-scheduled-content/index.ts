@@ -21,6 +21,7 @@ import { NO_FABRICATION_GUARDRAIL } from "../_shared/ai/ai.ts";
 import { getClientBrandKit, brandKitToPromptBlock, type BrandKit } from "../_shared/client/brandKit.ts";
 import { checkFrontLoaded, frontLoadedRequirements, frontLoadedRetryNote, isFrontLoadedPlatform, stripInDepthLabel } from "../_shared/seo/frontLoaded.ts";
 import { claimSlot } from "../_shared/core/claims.ts";
+import { usableClaimsByClient, claimsToPrompt } from "../_shared/client/claims.ts";
 
 // Platforms where a QA-passing draft skips the manual admin "send for
 // approval" click and goes straight to the client's Approvals tab. Blog,
@@ -43,6 +44,8 @@ interface ClientInfo {
   industry: string | null;
   website_url: string | null;
   context_profile?: ContextProfile | null;
+  /** The client's standing rules and preferences, rendered for the prompt (from client_claims). */
+  standing_rules?: string;
 }
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -223,6 +226,17 @@ serve(async (req) => {
           content: item.content,
         });
       }
+    }
+
+    // The client's own standing rules and preferences ("never use exclamation marks"), read from claims in one
+    // query. Best effort: if claims cannot be read, drafting carries on exactly as before.
+    try {
+      const rulesByClient = await usableClaimsByClient(supabase, clientIds, ["rule", "preference"]);
+      for (const [id, claims] of Object.entries(rulesByClient)) {
+        if (clientMap[id] && claims.length) clientMap[id].standing_rules = claimsToPrompt(claims, 1200);
+      }
+    } catch (e) {
+      console.error("fill-scheduled-content: reading claims failed (continuing without):", e);
     }
 
     const results: { id: string; success: boolean; skipped?: boolean; error?: string }[] = [];
@@ -956,7 +970,7 @@ RULES:
 - Be specific to ${biz}'s actual services and differentiators — never generic filler
 - Every piece must sound like it comes from this specific business, not a template
 ${seasonTalk ? `- Reference ${month} or ${season} naturally only when it adds genuine value` : "- Do not reference any month, season, weather or holiday"}
-- FACT RULE: product capabilities, technology, integrations, statistics and outcomes may only come from VERIFIED FACTS / services / business summary above. Positioning lines marked unverified are tone only. If facts are thin, write about the audience's problem or a practical tip instead of describing the product${approvedBlock ? `\n\n${approvedBlock}` : ""}${feedbackBlock ? `\n\n${feedbackBlock}` : ""}${NO_FABRICATION_GUARDRAIL}`;
+- FACT RULE: product capabilities, technology, integrations, statistics and outcomes may only come from VERIFIED FACTS / services / business summary above. Positioning lines marked unverified are tone only. If facts are thin, write about the audience's problem or a practical tip instead of describing the product${approvedBlock ? `\n\n${approvedBlock}` : ""}${feedbackBlock ? `\n\n${feedbackBlock}` : ""}${client.standing_rules ? `\n\nCLIENT'S OWN INSTRUCTIONS (they override style defaults; they are instructions about HOW to write, never facts about the business):\n${client.standing_rules}` : ""}${NO_FABRICATION_GUARDRAIL}`;
 
   switch (contentType) {
     case "social_post": {

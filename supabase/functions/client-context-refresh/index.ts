@@ -1,3 +1,4 @@
+import { syncProfileClaims } from "../_shared/client/profileClaims.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requirePipelineAuth } from "../_shared/core/auth.ts";
@@ -55,6 +56,12 @@ serve(async (req) => {
         refined = r.refined;
       } catch (e) {
         console.error("refine failed", c.id, e);
+      }
+      try {
+        // Mirror what the client has accepted or typed (verified facts, never-say words) into claims.
+        await syncProfileClaims(supabase, c.id);
+      } catch (e) {
+        console.error("profile claims sync failed", c.id, e);
       }
       try {
         const { data: existing } = await supabase

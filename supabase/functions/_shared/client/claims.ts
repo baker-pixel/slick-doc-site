@@ -129,3 +129,20 @@ export async function patchContextProfile(supabase: any, clientId: string, patch
   if (error) throw new Error(`patch_context_profile failed: ${error.message}`);
   return data as Record<string, unknown>;
 }
+
+/** Usable claims for several clients in one query, grouped by client. For batch jobs that would otherwise query per slot. */
+export async function usableClaimsByClient(supabase: any, clientIds: string[], kinds?: ClaimKind[]): Promise<Record<string, Claim[]>> {
+  const out: Record<string, Claim[]> = {};
+  if (!clientIds.length) return out;
+  let q = supabase.from("client_claims")
+    .select("id, client_account_id, kind, subject, predicate, value, source_type, source_ref, quote, confidence, evidence_count, status, first_cycle_no, last_confirmed_cycle, valid_from")
+    .in("client_account_id", clientIds).eq("status", "active").order("valid_from", { ascending: false }).limit(clientIds.length * 50);
+  if (kinds?.length) q = q.in("kind", kinds);
+  const { data, error } = await q;
+  if (error) throw new Error(`reading client_claims failed: ${error.message}`);
+  for (const row of (data ?? []) as (Claim & { client_account_id: string })[]) {
+    if (!isUsable(row)) continue;
+    (out[row.client_account_id] ??= []).push(row);
+  }
+  return out;
+}

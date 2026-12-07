@@ -46,11 +46,15 @@ export function buildKnowledge(account: ProfileInput, claims: ClaimInput[]): Kno
   const voice: KnowledgeItem[] = [];
   add(voice, cp.tone ? `Tone: ${TONE[cp.tone] ?? clean(cp.tone)}` : "", "Company Context");
   for (const n of list(cp.never_say)) add(voice, `Never say: ${n}`, "Company Context");
-  for (const f of list(cp.verified_facts)) add(voice, `May state as fact: ${f}`, "Company Context");
+  // A fact that is also held as a claim is shown once, in "About your business", with its quote and page.
+  const claimedFacts = new Set(claims.filter((c) => c.kind === "fact" && (c.status === "active" || c.status === "proposed")).map((c) => clean(c.value).toLowerCase()));
+  for (const f of list(cp.verified_facts)) if (!claimedFacts.has(f.toLowerCase())) add(voice, `May state as fact: ${f}`, "Company Context");
 
   const instructions: KnowledgeItem[] = [];
+  const shown = new Set(voice.map((v) => v.text.toLowerCase()));
   for (const c of claims) {
-    if ((c.kind === "rule" || c.kind === "preference") && c.status === "active") {
+    // "Never say: x" is mirrored from Company Context into a rule claim; it is already listed above.
+    if ((c.kind === "rule" || c.kind === "preference") && c.status === "active" && !shown.has(clean(c.value).toLowerCase())) {
       add(instructions, clean(c.value), CLAIM_SOURCE[c.source_type] ?? "Noted by us");
     }
   }
