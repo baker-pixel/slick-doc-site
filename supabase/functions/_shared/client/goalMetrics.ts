@@ -67,13 +67,17 @@ export function readingsFromWindow(w: Window | null | undefined): Record<GoalMet
   return { seo_score: read("seo_score"), posts: read("posts"), leads: read("leads") };
 }
 
-/** Last `days` days of cycle_window_metrics for a client, as goal-metric readings. Throws on a database error. */
-export async function readGoalMetrics(supabase: any, clientId: string, days = 30): Promise<Record<GoalMetricId, MetricReading>> {
-  const end = new Date();
-  const start = new Date(end.getTime() - days * 86_400_000);
+/** cycle_window_metrics for [start, end) as goal-metric readings. Throws on a database error. */
+export async function readWindowMetrics(supabase: any, clientId: string, start: Date, end: Date): Promise<Record<GoalMetricId, MetricReading>> {
   const { data, error } = await supabase.rpc("cycle_window_metrics", {
     p_client: clientId, p_start: start.toISOString(), p_end: end.toISOString(),
   });
   if (error) throw new Error(`cycle_window_metrics failed: ${error.message}`);
   return readingsFromWindow(data as Window);
+}
+
+/** Last `days` days of cycle_window_metrics for a client, as goal-metric readings. Throws on a database error. */
+export function readGoalMetrics(supabase: any, clientId: string, days = 30): Promise<Record<GoalMetricId, MetricReading>> {
+  const end = new Date();
+  return readWindowMetrics(supabase, clientId, new Date(end.getTime() - days * 86_400_000), end);
 }

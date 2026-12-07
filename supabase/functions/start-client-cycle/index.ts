@@ -11,6 +11,8 @@ import { clientIdsWithMailbox } from "../_shared/outreach/outreachMailbox.ts";
 import { ensureClientICP, nextDiscoveryFocus, previousDiscoveryFocuses } from "../_shared/outreach/icp.ts";
 import { recordOutcome } from "../_shared/client/outcomes.ts";
 import { runCycleReview, type Review } from "../_shared/client/cycleReview.ts";
+import { buildCommitments, buildRationale } from "../_shared/client/cyclePlan.ts";
+import { readGoalMetrics } from "../_shared/client/goalMetrics.ts";
 import { sendFirstCycleReadyEmail } from "../_shared/client/cycleEmail.ts";
 import { collectRecentTopics } from "../_shared/social/topicLedger.ts";
 import {
@@ -138,26 +140,29 @@ async function rolloverClient(
     .eq("client_account_id", clientId).in("status", ["active", "planning", "failed"])
     .lt("period_end", cycle.period_end).order("period_end", { ascending: true });
   let previousDigest: Record<string, any> | null = null;
+  let previousCycle: { cycle_no: number; digest: Record<string, any> | null } | null = null;
   for (const prev of (open ?? []) as CycleRow[]) {
     try {
       previousDigest = await closeCycle(supabase, prev);
+      previousCycle = { cycle_no: prev.cycle_no, digest: previousDigest };
       await recordCycleOutcomes(supabase, clientId, prev, previousDigest);
     } catch (e) {
       console.error(`start-client-cycle: closing cycle ${prev.id} failed:`, e);
     }
   }
   if (!previousDigest) {
-    const { data: closed } = await supabase.from("client_cycles").select("digest")
+    const { data: closed } = await supabase.from("client_cycles").select("cycle_no, digest")
       .eq("client_account_id", clientId).eq("status", "closed").lt("period_end", cycle.period_end)
       .order("period_end", { ascending: false }).limit(1).maybeSingle();
     previousDigest = closed?.digest ?? null;
+    if (closed) previousCycle = { cycle_no: closed.cycle_no, digest: closed.digest ?? null };
   }
   if (!previousDigest) {
     // First cycle for this client: learn from the month before it, unsaved.
     const lookback = new Date(new Date(cycle.period_start).getTime() - 30 * 24 * HOUR_MS);
     previousDigest = await computeDigest(supabase, {
       ...cycle, period_start: lookback.toISOString(), period_end: cycle.period_start,
-    }).catch(() => null);
+    }, { withDelivery: false }).catch(() => null);
   }
   // 1b. Cycle review: judge the closed cycle's numbers and last cycle's bets. Isolated and kept
   // across resumes; a failure never blocks planning. Shadow mode stores it, live mode also feeds `learned`.
@@ -169,6 +174,23 @@ async function rolloverClient(
   }
   if (review) startedPlan.review = review;
   const learned: string[] = [...(previousDigest?.learned ?? []), ...(review?.mode === "live" ? review.lines : [])];
+
+  // 1c. Plan v2: what this cycle commits to, and why. Built once and kept across resumes so a retried run
+  // does not change its own promises. A failure here never blocks planning (the cycle just has no commitments).
+  if (cycle.plan?.version === 2 && Array.isArray(cycle.plan.commitments)) {
+    startedPlan.version = 2;
+  } else {
+    try {
+      const { data: goals } = await supabase.from("client_goals")
+        .select("id, metric, baseline_value, target_value").eq("client_account_id", clientId).eq("status", "active");
+      const readings = await readGoalMetrics(supabase, clientId, 30);
+      startedPlan.commitments = buildCommitments({ cycleNo: cycle.cycle_no, policy: tierPolicy(client.tier), goals: goals ?? [], readings });
+      startedPlan.rationale = buildRationale(previousCycle, review?.bets ?? []);
+      startedPlan.version = 2;
+    } catch (e) {
+      console.error(`start-client-cycle: plan v2 failed for ${clientId}:`, e);
+    }
+  }
 
   // 2-5. Plan. Each step isolated.
   // Resume a cycle that died mid-run (timeout): steps already done are kept
