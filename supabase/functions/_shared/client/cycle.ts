@@ -5,6 +5,8 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { pipelineOnly } from "../outreach/campaignBoundary.ts";
 import { collectRecentTopics, findRepeatedTopics } from "../social/topicLedger.ts";
+import { readWindowMetrics } from "./goalMetrics.ts";
+import { computeDelivery, computeGoalProgress, type Commitment } from "./cyclePlan.ts";
 
 export type CycleTrigger = "invoice_paid" | "sweep" | "manual";
 
@@ -202,7 +204,7 @@ export async function openCycle(
 }
 
 /** Digest for a cycle, from what actually happened inside its window. */
-export async function computeDigest(supabase: SupabaseClient, cycle: CycleRow) {
+export async function computeDigest(supabase: SupabaseClient, cycle: CycleRow, opts: { withDelivery?: boolean } = {}) {
   const clientId = cycle.client_account_id;
   const from = cycle.period_start, to = cycle.period_end;
 
@@ -226,7 +228,23 @@ export async function computeDigest(supabase: SupabaseClient, cycle: CycleRow) {
   );
   social.repeated_topics = findRepeatedTopics(calendar.data ?? []);
   const prospect = summarizeProspects((prospects.data ?? []) as ProspectRow[]);
-  return { social, prospect, learned: buildLearned(social, prospect), computed_at: new Date().toISOString() };
+  const digest: Record<string, any> = { social, prospect, learned: buildLearned(social, prospect), computed_at: new Date().toISOString() };
+
+  // Plan v2 cycles: put what was committed next to what happened. Never blocks the digest. Not for the
+  // synthetic look-back digest of a first cycle, which has no commitments of its own.
+  const commitments = cycle.plan?.version === 2 && Array.isArray(cycle.plan.commitments) ? (cycle.plan.commitments as Commitment[]) : [];
+  if (opts.withDelivery !== false && commitments.length > 0) {
+    try {
+      const actual = await readWindowMetrics(supabase, clientId, new Date(from), new Date(to));
+      const { data: goals } = await supabase.from("client_goals")
+        .select("id, metric, baseline_value, target_value").eq("client_account_id", clientId).eq("status", "active");
+      digest.delivery = computeDelivery(commitments, actual);
+      digest.goal_progress = computeGoalProgress(goals ?? [], actual);
+    } catch (e) {
+      console.error(`computeDigest: delivery for cycle ${cycle.id} failed:`, e);
+    }
+  }
+  return digest;
 }
 
 /** Closes a cycle: writes its digest and flips status. Safe to call twice. */
