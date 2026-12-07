@@ -19,14 +19,9 @@ export interface BrandDna {
   ink: string;
   /** Light colour used for headline text. */
   paper: string;
-  /** Call-to-action fill, with a text colour that passes contrast on it. */
-  cta: { bg: string; text: string };
   /** Web font family from the website, or null. */
   font: string | null;
-  /** Storage path (brand-assets bucket) of the logo file, or null. */
-  logoPath: string | null;
   tagline: string | null;
-  ctaStyle: string | null;
   tone: string[];
   /** Enough to brand a post: at least one real colour. */
   ready: boolean;
@@ -86,10 +81,6 @@ export function hexName(hex: string): string {
   return l < 0.28 ? `deep ${named}` : l > 0.8 ? `pale ${named}` : named;
 }
 
-function pickText(bg: string, ink: string, paper: string): string {
-  return contrast(bg, paper) >= contrast(bg, ink) ? paper : ink;
-}
-
 const val = (r: BrandRow): string | null => {
   const m = r.metadata ?? {};
   const v = m.value;
@@ -112,17 +103,7 @@ export function buildBrandDna(rows: BrandRow[]): BrandDna {
   const ink = dark ?? "#151515";
   const paper = light ?? "#ffffff";
 
-  // The most saturated colour that is neither near-black nor near-white is the accent.
-  const accent = colours
-    .filter((c) => { const { s, l } = hsl(c); return s >= 0.25 && l > 0.1 && l < 0.88; })
-    .sort((a, b) => hsl(b).s - hsl(a).s)[0];
-  const cta = accent && accent !== ink
-    ? { bg: accent, text: pickText(accent, ink, paper) }
-    // A brand with only an ink colour: a paper button with ink text reads on the dark scrim.
-    : { bg: paper, text: ink };
-
   const fontRow = ordered.find((r) => r.asset_type === "font" && FONT_OK.test(r.name.trim()));
-  const logoRow = ordered.find((r) => r.asset_type === "logo" && !!r.file_path);
   const voice = (sub: string) => val(ordered.find((r) => r.asset_type === "brand_voice" && (r.metadata ?? {}).sub_type === sub) ?? ({} as BrandRow));
   const toneRow = ordered.find((r) => r.asset_type === "brand_voice" && (r.metadata ?? {}).sub_type === "tone_descriptors");
   const toneVal = toneRow?.metadata?.value;
@@ -131,19 +112,11 @@ export function buildBrandDna(rows: BrandRow[]): BrandDna {
     colours,
     ink,
     paper,
-    cta,
     font: fontRow ? fontRow.name.trim() : null,
-    logoPath: logoRow?.file_path ?? null,
     tagline: voice("tagline"),
-    ctaStyle: voice("cta_style"),
     tone: Array.isArray(toneVal) ? toneVal.filter((t): t is string => typeof t === "string").slice(0, 5) : [],
     ready: colours.length > 0,
   };
-}
-
-/** Colour names for the photo prompt (the model reads "deep navy" better than "#182838"). */
-export function promptColours(dna: BrandDna): string[] {
-  return [...new Set(dna.colours.map(hexName))].slice(0, 3);
 }
 
 // ---------- overlay copy ----------
@@ -189,11 +162,4 @@ export function overlayProblems(copy: OverlayCopy, post: { title?: string | null
     if (new RegExp(`\\b${w}\\b`, "i").test(c) && !new RegExp(`\\b${w}\\b`).test(postText)) out.push(`button promises "${w}" but the post does not`);
   }
   return out;
-}
-
-/** Headline font size as a share of image width: short lines run larger. */
-export function headlineScale(headline: string, landscape: boolean): number {
-  const n = headline.trim().length;
-  const base = n <= 22 ? 0.088 : n <= 38 ? 0.072 : 0.06;
-  return landscape ? base * 0.62 : base;
 }

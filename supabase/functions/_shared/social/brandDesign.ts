@@ -63,7 +63,7 @@ export async function writeHeadline(
   tagline: string | null,
   neverSay: string[],
 ): Promise<string | null> {
-  const system = `You write the short headline set into a social media image for ${businessName}.\n\n${playbook("post-image-overlay")}\nReturn JSON: {"headline": string}.`;
+  const system = `You write the short headline set into a social media image for ${businessName}.\n\n${playbook("post-image-headline")}\nReturn JSON: {"headline": string}.`;
   const user = [
     `Post title: ${post.title || "(none)"}`,
     `Post caption:\n${(post.content || "").slice(0, 1200)}`,
