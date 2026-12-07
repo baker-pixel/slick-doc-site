@@ -12,6 +12,8 @@ export interface BrandDesign {
   headline: string;
   /** Colour names, brand's main colours first. */
   colours: string[];
+  /** The same colours as #rrggbb, same order. */
+  hex: string[];
   /** The light and dark ends of the palette, as names, for the text colour. */
   paper: string;
   ink: string;
@@ -41,6 +43,7 @@ export async function loadBrandDesign(
     return {
       headline,
       colours: [...new Set(dna.colours.map(hexName))].slice(0, 3),
+      hex: dna.colours.slice(0, 5),
       paper: hexName(dna.paper),
       ink: hexName(dna.ink),
       font: dna.font,

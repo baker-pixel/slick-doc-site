@@ -169,17 +169,17 @@ const GRADES = [
   "warm soft colour with gentle highlight halation, like Cinestill 50D in daylight",
 ];
 
-const REALISM =
+export const REALISM =
   "Must look like a real photograph from a professional shoot, not a render: genuine optical depth of field, real lens character, " +
   "believable materials with wear, scuffs and fingerprints, a lived-in setting with ordinary everyday clutter, " +
   "and small natural imperfections in focus and framing.";
 
-const AI_TELLS =
+export const AI_TELLS =
   "plastic or airbrushed skin, glowing rim light, over-saturated HDR colour, teal-and-orange grading, perfect symmetry, " +
   "everything razor-sharp front to back, floating dust motes and bokeh orbs, lens flares, spotless showroom-tidy spaces, " +
   "identical-looking faces, extra or fused fingers, garbled lettering";
 
-const CLICHES =
+export const CLICHES =
   "glowing or mechanical brain, scales of justice, lightbulb-as-idea, gears/cogs, handshake close-up, circuit-board overlays, DNA helix, " +
   "floating abstract geometry, posed businesspeople at a meeting table, laptops with charts, stacks of coloured blocks on a desk, " +
   "puzzle pieces, compasses, magnifying glasses, an old key as a symbol of insight, ladders, mountain summits, chess pieces";

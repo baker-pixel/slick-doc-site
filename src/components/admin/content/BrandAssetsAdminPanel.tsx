@@ -53,6 +53,7 @@ const ASSET_TYPES = [
   { value: "icon", label: "Icon", icon: Image },
   { value: "brand_voice", label: "Brand Voice", icon: Volume2 },
   { value: "template", label: "Template", icon: FileText },
+  { value: "app_screen", label: "App / product screen", icon: Image },
   { value: "other", label: "Other", icon: FileText },
 ];
 
