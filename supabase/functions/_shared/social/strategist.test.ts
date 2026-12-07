@@ -70,18 +70,20 @@ Deno.test("a model brief with an invented figure or a missing channel is rejecte
 Deno.test("the fallback brief names a main channel and says only what the numbers say", () => {
   const fb = fallbackBrief({
     businessName: "X", services: ["Assessments"], audience: "", pillars: [{ name: "Team dynamics", description: "" }], evidence: INNERMETRIX,
-    windowDays: 56, shares: channelShares(INNERMETRIX), learned: [],
+    windowDays: 56, shares: channelShares(INNERMETRIX),
   });
-  assert(fb.byPlatform.linkedin.role.startsWith("Main channel"));
-  assert(fb.byPlatform.facebook.role.startsWith("Supporting"));
+  assert(fb.byPlatform.linkedin.role.startsWith("Strongest results"));
+  assert(fb.byPlatform.facebook.role.startsWith("Kept steady"));
+  // No claim about how many posts a channel gets: the real split is the channel plan's.
+  assert(!/posts|per week|volume/i.test(fb.byPlatform.linkedin.role + fb.byPlatform.facebook.role));
   assertEquals(fb.byPlatform.linkedin.themes, ["Team dynamics"]);
 });
 Deno.test("a shadow brief never reaches a caption; a live one carries the channel's job, not the review's bet", () => {
   const brief = {
     version: 1 as const, generated_at: "2026-12-08T00:00:00Z", live: false, summary: "",
-    platforms: [{ platform: "linkedin", share: 0.55, posts: 7, role: "Main channel.", themes: ["Team dynamics", "Debrief practice"], format: "Short text post.", evidence: "" }],
+    platforms: [{ platform: "linkedin", recommended_share: 0.55, recommended_posts: 7, role: "Main channel.", themes: ["Team dynamics", "Debrief practice"], format: "Short text post.", evidence: "" }],
     bets: [{ change: "Open LinkedIn posts with a question", evidence: "x" }],
-    basis: { window_days: 56, quota: 12, counts: {}, weights: {} },
+    basis: { window_days: 56, quota: 12, recommended_counts: {}, recommended_weights: {} },
   };
   assertEquals(channelBriefLine(brief, "linkedin"), "");
   const live = channelBriefLine({ ...brief, live: true }, "linkedin");
@@ -94,10 +96,28 @@ Deno.test("a shadow brief never reaches a caption; a live one carries the channe
 Deno.test("themes that are no longer pillars (regenerated mid-cycle) are dropped from the caption line", () => {
   const brief = {
     version: 1 as const, generated_at: "2026-12-08T00:00:00Z", live: true, summary: "",
-    platforms: [{ platform: "linkedin", share: 0.55, posts: 7, role: "Main channel.", themes: ["Team dynamics", "Debrief practice"], format: "Short text post.", evidence: "" }],
-    bets: [], basis: { window_days: 56, quota: 12, counts: {}, weights: {} },
+    platforms: [{ platform: "linkedin", recommended_share: 0.55, recommended_posts: 7, role: "Main channel.", themes: ["Team dynamics", "Debrief practice"], format: "Short text post.", evidence: "" }],
+    bets: [], basis: { window_days: 56, quota: 12, recommended_counts: {}, recommended_weights: {} },
   };
   const line = channelBriefLine(brief, "linkedin", ["Team dynamics and trust", "Hiring"]);
   assert(line.includes("Team dynamics") && !line.includes("Debrief practice"));
   assert(!channelBriefLine(brief, "linkedin", ["Hiring"]).includes("Themes this cycle"));
+});
+
+Deno.test("figures must match whole, not as part of a longer number", () => {
+  assertEquals(inventedNumbers("about 20% more", "up 120% last year"), ["20%"]);
+  assertEquals(inventedNumbers("about 159 views", "about 1590 views"), ["159"]);
+  assertEquals(inventedNumbers("about 159 views", "about 159 views"), []);
+});
+
+Deno.test("when every channel is clamped the shares still add up to 1", () => {
+  // One runaway channel and three near-zero ones: all four hit a bound in the first pass.
+  const skewed: ChannelEvidence[] = [
+    { platform: "linkedin", posts: 40, avgViews: 10000, avgEngagements: null },
+    { platform: "twitter", posts: 40, avgViews: 1, avgEngagements: null },
+    { platform: "instagram", posts: 40, avgViews: 1, avgEngagements: null },
+    { platform: "facebook", posts: 40, avgViews: 1, avgEngagements: null },
+  ];
+  const s = channelShares(skewed);
+  assertEquals(Math.round(Object.values(s).reduce((a, b) => a + b, 0) * 1000) / 1000, 1);
 });

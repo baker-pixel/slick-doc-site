@@ -4,7 +4,8 @@
 // results, and writes ONE thing: the brief for the new cycle (client_cycles.social_brief): each channel's role,
 // themes and format, plus a recommended split of posts.
 //
-// It writes nothing else. The split of posts between channels belongs to the channel plan (client_channel_plan,
+// It writes nothing else, and it does not re-apply what the caption step already injects (the client's rules and
+// preferences): it reads only the review and the channel results. The split of posts between channels belongs to the channel plan (client_channel_plan,
 // saved by save-channel-plan, snapshotted per cycle by the scheduler); the strategist only recommends, and an admin
 // applies a recommendation through save-channel-plan. It has no switch of its own: it follows the review's setting
 // (admin_settings cycle_review, per client):
@@ -13,8 +14,6 @@
 //   live    captions get each channel's line
 import { tierPolicy } from "../billing/tierPolicy.ts";
 import { allocateCounts, windowQuota } from "./channelPlan.ts";
-import { usableClaims } from "../client/claims.ts";
-import { claimLines } from "../client/cycleClaims.ts";
 import { reviewMode } from "../client/cycleReview.ts";
 import { getSocialPillarDetails } from "./socialStrategy.ts";
 import { channelShares, channelWeights, evidenceLine, writeStrategistBrief, type ChannelEvidence, type SocialBrief } from "./strategist.ts";
@@ -53,7 +52,7 @@ export async function gatherEvidence(supabase: any, clientId: string, platforms:
 export async function buildSocialBrief(
   supabase: any,
   clientId: string,
-  opts: { apply: boolean; learned?: string[]; rebuild?: boolean },
+  opts: { apply: boolean; rebuild?: boolean },
 ): Promise<BuildResult | { error: string }> {
   const mode = await reviewMode(supabase, clientId);
   if (opts.apply && mode === "off") return { error: "cycle review is off for this client, so the strategist is off too" };
@@ -87,10 +86,6 @@ export async function buildSocialBrief(
   const quota = windowQuota(tierPolicy(client.tier).social.postsPerMonth, start, end);
   const counts = allocateCounts(weights, quota);
 
-  let learned = opts.learned;
-  if (!learned) {
-    try { learned = claimLines(await usableClaims(supabase, clientId, ["rule", "preference", "learning"]), []); } catch { learned = []; }
-  }
   const review = cycle?.plan?.review ?? null;
   const ctx = (client.context_profile ?? {}) as Record<string, unknown>;
   const pillars = await getSocialPillarDetails(supabase, clientId).catch(() => []);
@@ -100,7 +95,7 @@ export async function buildSocialBrief(
     industry: client.industry,
     services: Array.isArray(ctx.services) ? (ctx.services as string[]).slice(0, 8) : [],
     audience: typeof ctx.target_audience === "string" ? ctx.target_audience : "",
-    pillars, evidence, windowDays: WINDOW_DAYS, shares, learned: learned ?? [], review,
+    pillars, evidence, windowDays: WINDOW_DAYS, shares, review,
   });
 
   const socialBets = (Array.isArray(review?.bets) ? review.bets : [])
@@ -113,17 +108,26 @@ export async function buildSocialBrief(
     summary: written.summary,
     platforms: evidence.map((e) => ({
       platform: e.platform,
-      share: shares[e.platform] ?? 0,
-      posts: counts[e.platform] ?? 0,
+      recommended_share: shares[e.platform] ?? 0,
+      recommended_posts: counts[e.platform] ?? 0,
       ...(written.byPlatform[e.platform] ?? { role: "", themes: [], format: "" }),
       evidence: evidenceLine(e, WINDOW_DAYS),
     })),
     bets: socialBets,
-    basis: { window_days: WINDOW_DAYS, quota, counts, weights },
+    basis: { window_days: WINDOW_DAYS, quota, recommended_counts: counts, recommended_weights: weights },
   };
 
-  if (opts.apply && cycle) await supabase.from("client_cycles").update({ social_brief: brief }).eq("id", cycle.id);
-  return { brief, cycleId: cycle?.id ?? null };
+  if (!opts.apply) return { brief, cycleId: cycle?.id ?? null };
+  if (!cycle) return { error: "no active cycle to attach the brief to" };
+  // Written once: unless this is an explicit rebuild, only an empty slot is filled, so two runs that both passed the
+  // check above cannot overwrite each other. Zero rows written is reported, never counted as success (it also
+  // happens when the column does not exist yet and the update fails).
+  let q = supabase.from("client_cycles").update({ social_brief: brief }).eq("id", cycle.id);
+  if (!opts.rebuild) q = q.is("social_brief", null);
+  const { data: written2, error: writeErr } = await q.select("id");
+  if (writeErr) return { error: `could not save the brief: ${writeErr.message}` };
+  if (!written2?.length) return { error: "this cycle already has its brief (written by another run)" };
+  return { brief, cycleId: cycle.id };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { reviewMode } from "../_shared/client/cycleReview.ts";
 import { channelBriefLine } from "../_shared/social/socialBrief.ts";
 import type { SocialBrief } from "../_shared/social/strategist.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -87,7 +88,7 @@ serve(async (req) => {
     // cleanup-expired-draft-content cron deletes them after a 1-day grace.
     let query = supabase
       .from("content_calendar")
-      .select("id, client_account_id, title, content_type, platform, scheduled_for, metadata")
+      .select("id, client_account_id, cycle_id, title, content_type, platform, scheduled_for, metadata")
       .like("content", "[Auto-generated placeholder%")
       .in("status", ["draft"])
       .eq("client_approved", false)
@@ -254,8 +255,11 @@ serve(async (req) => {
     // Cache each client's social pillars. Which pillar a post serves is picked
     // per slot from recent usage (pickPillar), so rotation survives across runs.
     const pillarsByClient: Record<string, { name: string; description: string }[]> = {};
-    // Each client's strategy brief for the current cycle (what each channel is for), read once per client.
-    const briefByClient: Record<string, SocialBrief | null> = {};
+    // The strategy brief of the slot's own cycle (what each channel is for), read once per cycle, and whether the
+    // cycle review is live for the client right now: the brief follows that setting at caption time, not only when
+    // it was built, so switching the review off stops it at once.
+    const briefByCycle: Record<string, SocialBrief | null> = {};
+    const reviewLiveByClient: Record<string, boolean> = {};
 
     for (const slot of slots) {
       if (Date.now() - startedAt > LOOP_BUDGET_MS) {
@@ -332,15 +336,21 @@ serve(async (req) => {
               narrative,
             })
           : null;
-        if (!(slot.client_account_id in briefByClient)) {
-          const { data: cyc } = await supabase.from("client_cycles").select("social_brief")
-            .eq("client_account_id", slot.client_account_id).in("status", ["planning", "active"])
-            .order("period_end", { ascending: false }).limit(1).maybeSingle();
-          briefByClient[slot.client_account_id] = (cyc?.social_brief as SocialBrief | null) ?? null;
+        const cid = slot.client_account_id;
+        if (!(cid in reviewLiveByClient)) reviewLiveByClient[cid] = (await reviewMode(supabase, cid)) === "live";
+        const briefKey = slot.cycle_id ?? `latest:${cid}`;
+        if (reviewLiveByClient[cid] && !(briefKey in briefByCycle)) {
+          let q = supabase.from("client_cycles").select("social_brief").eq("client_account_id", cid);
+          q = slot.cycle_id
+            ? q.eq("id", slot.cycle_id)
+            : q.in("status", ["planning", "active"]).order("period_end", { ascending: false }).limit(1);
+          const { data: cyc, error: briefErr } = await q.maybeSingle();
+          if (briefErr) console.warn(`fill-scheduled-content: reading the cycle brief for ${cid} failed: ${briefErr.message}`);
+          briefByCycle[briefKey] = (cyc?.social_brief as SocialBrief | null) ?? null;
         }
         const rot: Rotation = {
           index: postsBefore ?? 0,
-          channelBrief: channelBriefLine(briefByClient[slot.client_account_id], slot.platform, pillarList.map((p) => p.name)),
+          channelBrief: reviewLiveByClient[cid] ? channelBriefLine(briefByCycle[briefKey], slot.platform, pillarList.map((p) => p.name)) : "",
           format,
           brief,
           recentOpenings: isSocialPost ? recentOpenings : [],
