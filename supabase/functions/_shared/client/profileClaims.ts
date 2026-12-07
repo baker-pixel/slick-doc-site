@@ -20,8 +20,10 @@ const MAX = 600;
 export const norm = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 const clip = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, MAX);
 /** `never_say` holds both words to avoid ("cheap") and whole instructions ("Always shorten posts"). An instruction is kept
- * as written; only a bare word or phrase gets the "Never say:" prefix, so an instruction is never inverted. */
-const IMPERATIVE = /^(always|never|do not|don't|dont|avoid|use|write|make|keep|include|mention|stop|ensure|only)\b/i;
+ * as written only when it plainly is one (Always / Never / Don't / Avoid / Stop); everything else is what the field means, a
+ * phrase to avoid, and gets the "Never say:" prefix. Verbs like "Use" or "Make" are ambiguous ("Use for hiring decisions"
+ * is a phrase to avoid), so they are NOT treated as instructions. */
+const IMPERATIVE = /^(always|never|do not|don't|dont|avoid|stop)\b/i;
 export const ruleText = (entry: string): string => (IMPERATIVE.test(entry.trim()) ? entry.trim() : `Never say: ${entry.trim()}`);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(clip).filter(Boolean) : []);
 
