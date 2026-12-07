@@ -55,10 +55,23 @@ function isFallbackEligible(slot: { metadata: unknown; scheduled_for: string | n
   return false; // still within the batch's window -- leave it alone
 }
 
-async function generateAndPersistImage(supabase: any, openaiKey: string, prompt: string, contentCalendarId: string, platform: string, refs: any[] = []): Promise<string> {
+async function generateAndPersistImage(supabase: any, openaiKey: string, prompt: string, contentCalendarId: string, platform: string, refs: any[] = [], fallbackPrompt?: string, adCanvas = false): Promise<string> {
   // Ad template: facebook posts use the 4:5 feed canvas too, and reference pictures (logo, product screens) go in when there are any.
-  const canvas = refs.length || platform === "facebook" ? "instagram" : platform;
-  const base64 = refs.length ? await editGptImage(openaiKey, prompt, canvas, refs) : await generateGptImage(openaiKey, prompt, canvas);
+  const canvas = adCanvas || refs.length ? "instagram" : platform;
+  let base64: string;
+  if (refs.length) {
+    try {
+      base64 = await editGptImage(openaiKey, prompt, canvas, refs);
+    } catch (e) {
+      // One bad reference (corrupt, unsupported, moderated) must not strand the post three times in a row:
+      // retry once as a plain generation with the same ad brief minus the references.
+      console.warn(`[ad] edit with references failed (${e instanceof Error ? e.message : e}); retrying without them`);
+      if (!fallbackPrompt) throw e;
+      base64 = await generateGptImage(openaiKey, fallbackPrompt, canvas);
+    }
+  } else {
+    base64 = await generateGptImage(openaiKey, prompt, canvas);
+  }
   const fileName = `social/sync/${contentCalendarId}_${Date.now()}.png`;
   return persistGeneratedImage(supabase, base64, fileName);
 }
@@ -99,6 +112,7 @@ serve(async (req) => {
     if (typeof body.preview_post_id === "string") {
       const { data: post } = await supabase.from("content_calendar").select("id, client_account_id, title, content, platform").eq("id", body.preview_post_id).single();
       if (!post) return json({ error: "post not found" }, 404);
+      if (!TARGET_PLATFORMS.includes(post.platform)) return json({ error: `no images for ${post.platform}` }, 400);
       const { data: c } = await supabase.from("client_accounts").select("id, business_name, industry, context_profile").eq("id", post.client_account_id).single();
       if (!c) return json({ error: "client not found" }, 404);
       const p = { content: post.content || "", title: post.title, platform: post.platform };
@@ -109,7 +123,8 @@ serve(async (req) => {
       const adBuilt = ad ? await buildAdImage(designed, p, refs, ledger) : null;
       const built = adBuilt && !adBuilt.usedFallback ? adBuilt : await buildCreativeImage(designed, p, ledger);
       const useRefs = adBuilt && !adBuilt.usedFallback ? refs : [];
-      const url = await generateAndPersistImage(supabase, openaiKey, built.prompt, `preview/${post.id}`, post.platform, useRefs);
+      const useAdPreview = !!adBuilt && !adBuilt.usedFallback;
+      const url = await generateAndPersistImage(supabase, openaiKey, built.prompt, `preview/${post.id}`, post.platform, useRefs, useAdPreview ? adBuilt!.fallbackPrompt : undefined, useAdPreview);
       return json({ preview: true, url, headline: (designed.context_profile as any)?.brand_design?.headline ?? null, style: built.styleId, concept: built.concept, references: useRefs.map((r: any) => r.name), prompt: built.prompt });
     }
 
@@ -195,6 +210,7 @@ serve(async (req) => {
       if (!client) continue;
 
       let meta = ((slot as any).metadata || {}) as Record<string, unknown>;
+      let countedBeforeCall = false;
       try {
         const imageFeedback = (meta.image_feedback as string | undefined)?.trim();
         const stored = typeof meta.image_concept === "string" && meta.image_concept
@@ -210,7 +226,7 @@ serve(async (req) => {
         const adRefs = adSlot ? await loadAdReferences(supabase, client.id) : [];
         const adBuilt = adSlot ? await buildAdImage(designed, slotPost, adRefs, recent, imageFeedback ? undefined : (stored?.styleId === "ad_template" ? stored.concept : undefined)) : null;
         const useAd = !!adBuilt && !adBuilt.usedFallback;
-        const built = useAd ? adBuilt! : await buildCreativeImage(designed, slotPost, recent, imageFeedback ? undefined : stored);
+        const built = useAd ? adBuilt! : await buildCreativeImage(designed, slotPost, recent, imageFeedback || stored?.styleId === "ad_template" ? undefined : stored);
         // Save the concept before the paid image call so a failure doesn't lose it.
         if (built.concept && built.concept !== meta.image_concept) {
           meta = { ...meta, image_concept: built.concept, image_style_id: built.styleId };
@@ -219,7 +235,15 @@ serve(async (req) => {
         const prompt = imageFeedback
           ? `${built.prompt}\nThe client rejected the previous image and asked for this change, which must be followed: "${imageFeedback}"`
           : built.prompt;
-        const imageUrl = await generateAndPersistImage(supabase, openaiKey, prompt, slot.id, slot.platform, useAd ? adRefs : []);
+        // The ad path is slower (asset downloads, two text calls, an edits call). If the platform kills the
+        // function mid-call, the catch below never runs, so count the attempt BEFORE the paid call; it is
+        // cleared on success (image_attempts is stripped below) and not double-counted on a caught failure.
+        if (useAd) {
+          meta = { ...meta, image_attempts: (Number(meta.image_attempts) || 0) + 1 };
+          countedBeforeCall = true;
+          await supabase.from("content_calendar").update({ metadata: meta }).eq("id", slot.id);
+        }
+        const imageUrl = await generateAndPersistImage(supabase, openaiKey, prompt, slot.id, slot.platform, useAd ? adRefs : [], useAd ? (built as any).fallbackPrompt : undefined, useAd);
 
         const { image_feedback: _used, image_attempts: _a, ...keptMeta } = meta;
         await supabase
@@ -234,7 +258,7 @@ serve(async (req) => {
         const msg = e instanceof Error ? e.message : String(e);
         console.error(`Failed to fill image for slot ${slot.id}:`, msg);
         failures.push({ id: slot.id, error: msg });
-        const attempts = (Number(meta.image_attempts) || 0) + 1;
+        const attempts = (Number(meta.image_attempts) || 0) + (countedBeforeCall ? 0 : 1);
         await supabase
           .from("content_calendar")
           .update({ metadata: { ...meta, image_attempts: attempts, image_last_error: msg.slice(0, 200) } })
