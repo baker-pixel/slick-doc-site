@@ -58,7 +58,7 @@ Deno.test("cleanScene drops sentences about text and quoted lines", () => {
 });
 
 Deno.test("a batched ad edit carries its references as data URLs on the ad canvas", async () => {
-  const { buildGptImageEditBody } = await import("../ai/gptImage.ts");
+  const { buildGptImageEditBody } = await import("../../ai/gptImage.ts");
   const body = buildGptImageEditBody("an ad", "instagram", [{ bytes: new Uint8Array([137, 80, 78, 71]), type: "image/png", name: "logo-1.png" }]);
   assertEquals(body.model, "gpt-image-2");
   assertEquals(body.size, "1024x1280");

@@ -3,7 +3,7 @@
 // editable in the portal's company context card) and preferences
 // (`image_prefer`); approved images leave their concept as a positive example
 // (`image_liked`). The image concept writer reads all three.
-import { callAIJson, MODELS } from "../ai/ai.ts";
+import { callAIJson, MODELS } from "../../ai/ai.ts";
 
 export const MAX_NEVER = 15;
 export const MAX_PREFER = 6;

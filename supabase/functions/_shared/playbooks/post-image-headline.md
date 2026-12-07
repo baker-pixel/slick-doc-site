@@ -1,7 +1,7 @@
 ---
 name: post-image-headline
 version: 1
-use: The one headline printed on a designed social post image. Very short on purpose: it is read once per image by writeHeadline in social/brandDesign.ts.
+use: The one headline printed on a designed social post image. Very short on purpose: it is read once per image by writeHeadline in social/image/brandDesign.ts.
 ---
 You write the words printed ON the image. Not the caption.
 - Headline: 3 to 8 words that carry the post's ONE point, readable in one second at thumbnail size. Build it from the post's own opening line or its sharpest sentence, in its words, shortened. Never from the brand's product pitch. A good one sounds like a person said it about THIS post: "Silent squares are not a team", "Reports should be read, not filed".

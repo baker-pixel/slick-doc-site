@@ -1,5 +1,5 @@
 import { briefForConcept, briefForPrompt, colourPalette, type VisualBrief } from "./visualBrief.ts";
-import { callAI, MODELS } from "../ai/ai.ts";
+import { callAI, MODELS } from "../../ai/ai.ts";
 import type { BrandDesign } from "./brandDesign.ts";
 import { buildSocialImagePrompt, type ImagePromptClient, type ImagePromptPost } from "./socialImagePrompt.ts";
 

@@ -1,5 +1,5 @@
-import { callAIJson, MODELS } from "../ai/ai.ts";
-import { playbook } from "../playbooks/index.ts";
+import { callAIJson, MODELS } from "../../ai/ai.ts";
+import { playbook } from "../../playbooks/index.ts";
 import { buildBrandDna, hexName, overlayProblems, type BrandRow } from "./brandDna.ts";
 
 // What the image model needs to design a post in a client's brand: the palette (as colour names),

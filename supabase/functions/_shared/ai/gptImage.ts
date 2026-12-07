@@ -1,5 +1,5 @@
 import { encode as encodeBase64 } from "https://deno.land/std@0.190.0/encoding/base64.ts";
-import { imageQualityForPlatform, imageSizeForPlatform } from "../social/socialImagePrompt.ts";
+import { imageQualityForPlatform, imageSizeForPlatform } from "../social/image/socialImagePrompt.ts";
 
 export interface GptImageRequestBody {
   model: "gpt-image-2";

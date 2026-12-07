@@ -3,7 +3,7 @@ import { isServiceRequest } from "../_shared/core/auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callAI, callAIJson, MODELS, NO_FABRICATION_GUARDRAIL } from "../_shared/ai/ai.ts";
 import { isUsableCaption } from "../_shared/social/captionGate.ts";
-import { learnFromImageFeedback, rememberLikedImage } from "../_shared/social/imageTaste.ts";
+import { learnFromImageFeedback, rememberLikedImage } from "../_shared/social/image/imageTaste.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
