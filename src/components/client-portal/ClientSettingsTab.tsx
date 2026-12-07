@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { PortalTab } from "./ClientPortalSidebar";
 import { CompanyContextCard } from "./CompanyContextCard";
+import { WhatWeKnowCard } from "./WhatWeKnowCard";
 import { CollapsibleSection } from "./PortalUI";
 
 interface ClientSettingsTabProps {
@@ -30,6 +31,8 @@ interface ClientSettingsTabProps {
   onPreferencesChange?: (preferences: PortalPreferences) => void;
   /** Open + scroll to the Company Context card (set by the "Brand voice" buttons elsewhere). */
   focusCompanyContext?: boolean;
+  /** Jump to another portal tab (used by the "What we know about you" summary). */
+  onNavigate?: (tab: string) => void;
 }
 
 export interface PortalPreferences {
@@ -104,7 +107,7 @@ const widgetOptions = [
   { id: "deliverables", label: "New Deliverables" },
 ];
 
-export function ClientSettingsTab({ userId, clientAccountId, onPreferencesChange, focusCompanyContext = false }: ClientSettingsTabProps) {
+export function ClientSettingsTab({ userId, clientAccountId, onPreferencesChange, focusCompanyContext = false, onNavigate }: ClientSettingsTabProps) {
   const [preferences, setPreferences] = useState<PortalPreferences>(defaultPreferences);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -222,8 +225,13 @@ export function ClientSettingsTab({ userId, clientAccountId, onPreferencesChange
 
   return (
     <div className="space-y-6">
+      {/* Read-only summary of everything we hold, with where each line came from */}
+      <WhatWeKnowCard clientAccountId={clientAccountId} onNavigate={onNavigate} />
+
       {/* Company Context */}
-      <CompanyContextCard clientAccountId={clientAccountId} autoOpen={focusCompanyContext} />
+      <div id="company-context">
+        <CompanyContextCard clientAccountId={clientAccountId} autoOpen={focusCompanyContext} />
+      </div>
 
       {/* Save Button - Sticky */}
       {hasChanges && (
