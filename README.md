@@ -39,6 +39,158 @@ public/          Static assets; public/downloads/ is the built plugin zip served
 Nothing checks that they match automatically, so after changing the plugin, recopy it and
 rebuild the zip.
 
+## Social posts and images
+
+How a post goes from a plan to a published image. The code lives in
+`supabase/functions/` (entry points) and `supabase/functions/_shared/social/` (logic).
+
+### Flow
+
+```
+fill-scheduled-content (daily 07:00 UTC)
+  writes each slot's caption (social-post playbook)
+  then calls generate-social-images-batch
+        |
+        v
+generate-social-images-batch      builds one image prompt per slot that has no image
+  plain-photo slots  -> OpenAI Batch, /v1/images/generations
+  ad-style slots     -> OpenAI Batch, /v1/images/edits (logo and screens as references)
+        |
+check-image-batches (every 5 min) polls OpenAI, saves finished images to
+        |                          content_calendar.metadata.image_url
+        v
+sync-fill-missing-images (every 15 min)   fallback, one direct call per run
+  fills slots the batch never covered, whose batch failed, or that publish within 4 hours
+        |
+        v
+publish-scheduled-content (every 15 min) -> postforme-publish-post
+  last resort: generates an image itself if a post still has none
+```
+
+Everything reads and writes `content_calendar.metadata`: `image_url`, `image_concept`,
+`image_style_id`, `image_batch_id`, `image_batch_status`, `image_attempts` (a slot gives up
+after 3 failed attempts), `image_feedback` (a client's request for a new image).
+Model: `gpt-image-2`. Sizes: Instagram 1024x1280 (4:5), Facebook, LinkedIn and X 1536x1024.
+
+### Two image styles
+
+**Plain photo** (default). `creativeImagePrompt.ts` picks a photographic style, writes a scene
+from the caption and the client's context profile, and avoids repeating the client's recent
+images (`loadRecentImageLedger`). No words are drawn in the image.
+
+**Ad style** (opt in per client). A finished Facebook and Instagram feed ad on a 4:5 canvas,
+with one headline drawn into the picture, in the client's colours and font, and the real logo
+as a small badge. Used for Instagram and Facebook posts only. LinkedIn and X stay plain photos.
+It is on when the client's `context_profile` has both `image_branding: true` and
+`ad_template: true`, and the client has confirmed brand colours. If anything in the ad
+path fails, the post falls back to the plain-photo style.
+
+Steps for one ad image (`social/adCreative.ts`, `social/brandDesign.ts`):
+
+1. **Brand DNA** (`brandDna.ts`): reads the client's confirmed `brand_assets` rows: colours
+   (`color`), fonts (`font`), logo (`logo`), tone and tagline (`brand_voice`). Unconfirmed
+   rows are ignored.
+2. **Headline** (`writeHeadline`, playbook `post-image-headline`): 2 to 9 words that carry the
+   caption's one point. `overlayProblems` rejects dashes, quote marks, numbers the post does not
+   state, hype words (unlock, elevate, transform...), anything on the client's never-say list.
+   Two attempts, then the post uses the plain-photo style.
+3. **Idea** (`writeAdIdea`, playbook `fb-ig-ad`): picks an angle (pain point, outcome, identity,
+   curiosity), names the one concrete subject the caption is about, and writes the scene.
+4. **Caption match check** (`sceneMatchesCaption`): a second, cheap model call checks the scene
+   shows the caption's subject, not just a mood. One rewrite on a miss, then plain photo.
+   `cleanScene` also drops any sentence that mentions text or carries a quoted line, so the
+   picture cannot pick up a second headline.
+5. **References** (`loadAdReferences`): from the private `brand-assets` bucket, one confirmed
+   logo plus up to three images uploaded as `app_screen` or `product_image`, only from the
+   client's own folder, 4 MB each. The prompt tells the model to reproduce the logo exactly
+   and to show real screens exactly. No other images are sent.
+6. **Prompt** (`assembleAdPrompt`): format, brand, product, angle, the exact headline, scene,
+   palette hex codes with names, mood, typography, safe zone, realism rules, avoid list, the
+   client's never list. No button: a button on an image cannot be clicked. A call-to-action line
+   appears only if the client has `ad_cta`.
+7. **Image**: with references, `/v1/images/edits` (batched as JSON with data URLs, or
+   multipart in the direct path); without, a plain generation. If OpenAI rejects a reference,
+   the direct path retries once without references.
+
+Other `context_profile` settings: `ui_brief` (one or two sentences describing the app screen,
+used when no real screens are uploaded), `ad_cta` (short call-to-action line, off by default),
+`image_never` (things never to show).
+
+### Batch or direct
+
+| Path | Used for | Cost and timing |
+| --- | --- | --- |
+| Batch API (`generate-social-images-batch` + `check-image-batches`) | plain photos, and ad images | about half price, finishes within 24 hours |
+| Direct (`sync-fill-missing-images`) | fallback for failed or late slots, and admin forced runs | full price, one image per run, about 150 s |
+
+A batch is capped at 6 ad images per run and 5 MB of references per image to stay inside
+function memory. The function platform cuts a request off at 150 seconds of idle time: the
+ad path counts the attempt before the paid call so a killed run still counts.
+`generate-social-images-batch` is called from the end of `fill-scheduled-content`, so a
+timeout in that function can skip that day's batch (the 15-minute fallback still fills
+posts that are close to publishing).
+
+### Turning ad style on or off
+
+There is no admin switch in the app yet. Set it in the database:
+
+```sql
+-- on for one client
+update client_accounts set context_profile = coalesce(context_profile,'{}'::jsonb)
+  || '{"image_branding":true,"ad_template":true}'::jsonb where id = '<client id>';
+-- off for one client
+update client_accounts set context_profile = context_profile - 'image_branding' - 'ad_template'
+  where id = '<client id>';
+```
+
+Clients can edit their own `context_profile` from the portal, so these flags are not an
+admin-only control yet. Turning it on only affects posts that do not have an image yet.
+
+### Previewing one image
+
+`sync-fill-missing-images` with `{"preview_post_id": "<content_calendar id>"}` generates one
+image for that post and returns `{url, headline, concept, references, prompt}`. It does not
+change the post. It needs the pipeline auth (internal secret, plus an `Authorization` bearer
+for the gateway). It takes 2 to 3 minutes. The client must be opted in for the preview to
+use the ad style.
+
+### Playbooks
+
+Playbooks are short markdown files of writing and art-direction rules that are added to a
+model prompt, in `supabase/functions/_shared/playbooks/`. Keeping the rules in one reviewed
+file stops every prompt from growing its own copy. Each has front matter (`name`, `version`,
+`use`). Use one with `playbook("name")`.
+
+| Playbook | Used by | What it controls |
+| --- | --- | --- |
+| `social-post` | `fill-scheduled-content` | how organic social captions are written |
+| `post-image-headline` | `writeHeadline` | the one headline drawn on an ad image |
+| `fb-ig-ad` | `writeAdIdea` | how an art director turns a post into an ad scene |
+| `outreach-email` | `run-prospect-drip` | cold and follow-up outreach emails |
+| `email-template` | `generate-email-template` | admin email templates and campaigns |
+
+Edge functions cannot read loose files at runtime, so after editing any `.md` regenerate the
+bundled file and redeploy every function that imports it:
+
+```sh
+cd supabase/functions/_shared/playbooks
+deno run --allow-read --allow-write build.ts
+```
+
+`playbooks.test.ts` fails when `generated.ts` is stale (run tests with `--allow-read`).
+Rules that must always hold are also checked in code (`overlayProblems`, `cleanScene`), not
+only written in a playbook, because a prompt can be ignored.
+
+### Known limits
+
+- Without app screens or a `ui_brief`, a caption about something that happens on a phone
+  (check-ins, timers, alerts) gets a generic scene, not the product.
+- The caption check reads the scene text, not the finished picture, so the model can still
+  draw something that differs from its brief.
+- Logos are used as the model sees fit: a tiny favicon logo gives a weak result and a large
+  one can look oversized. There is no size cap yet.
+- Ad images in the Batch API are new and have not run at volume. Check the first batches.
+
 ## Local development
 
 Requirements: Node 20+, npm, and the Supabase CLI. Deno 2 is needed to type check edge functions.
