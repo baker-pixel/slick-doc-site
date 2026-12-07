@@ -68,7 +68,7 @@ Deno.test("overlay copy: length, numbers, dashes and never-say", () => {
   assertEquals(overlayProblems({ headline: "Twelve pages of 12 insights", cta: "" }, post), []);
   assertEquals(overlayProblems({ headline: "Coaching for you — always", cta: "" }, post).length, 1);
   assertEquals(overlayProblems({ headline: "Our personality test for hiring", cta: "" }, post, ["Never say: personality test"]).length, 1);
-  assertEquals(overlayProblems({ headline: "Start now and see", cta: "Start your free trial today please" }, post).length, 1);
+  assertEquals(overlayProblems({ headline: "Start now and see", cta: "Read the whole guide today please" }, post).length, 1);
 });
 
 Deno.test("short headlines run larger, landscape smaller", () => {
