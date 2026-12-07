@@ -1,17 +1,8 @@
-// Prospect engine's client-facing "Project" — same spine as seoProject.ts /
-// socialStrategy.ts. One kind='prospect' "Lead Generation Plan" per client,
-// milestones = the four funnel stages, each marked completed once the stage
-// has real activity. Progress = stages achieved ÷ 4. No LLM, cheap enough to
-// run after every discovery/drip run.
+// Prospect engine's client-facing "Project" row: one kind='prospect' "Lead Generation Plan" per client whose
+// description carries the funnel counts. It backs the agent card (state, update requests, comments); the
+// numbers themselves come from client_outreach_stats. No LLM, cheap enough to run after every discovery/drip run.
 
 import { pipelineOnly } from "./campaignBoundary.ts";
-
-const STAGES = [
-  { key: "discovered", name: (n: number) => `Prospects discovered (${n})`, desc: "Businesses matching your ideal customer profile, found and researched." },
-  { key: "contacted", name: (n: number) => `Prospects contacted (${n})`, desc: "Prospects who received at least one outreach email." },
-  { key: "replied", name: (n: number) => `Replies received (${n})`, desc: "Prospects who responded to outreach." },
-  { key: "converted", name: (n: number) => `Customers converted (${n})`, desc: "Prospects who became paying customers." },
-] as const;
 
 export async function refreshProspectProject(supabase: any, clientId: string): Promise<void> {
   // The Lead Generation Plan tracks the always-on agent's pipeline. Campaign
@@ -47,42 +38,9 @@ export async function refreshProspectProject(supabase: any, clientId: string): P
     projectId = created.id;
   }
 
-  // Reconcile the four stage milestones by metadata.stage.
-  const { data: ms } = await supabase
-    .from("project_milestones").select("id, status, metadata").eq("project_id", projectId);
-  const byStage = new Map<string, { id: string; status: string }>(
-    (ms ?? []).filter((m: any) => m.metadata?.stage).map((m: any) => [m.metadata.stage, { id: m.id, status: m.status }]),
-  );
-
-  let done = 0;
-  for (let i = 0; i < STAGES.length; i++) {
-    const s = STAGES[i];
-    const n = counts[s.key];
-    const achieved = n > 0;
-    if (achieved) done++;
-    const row = {
-      name: s.name(n), description: s.desc, sort_order: i + 1,
-      status: achieved ? "completed" : "pending",
-      completed_at: achieved ? new Date().toISOString() : null,
-      // See seoProject.ts for the source_engine/relevant_to pull-model contract.
-      metadata: { stage: s.key, count: n, source_engine: "prospect", relevant_to: [] as string[] },
-    };
-    const ex = byStage.get(s.key);
-    if (ex) {
-      // Don't churn completed_at on every refresh once a stage is already done.
-      if (ex.status === "completed" && achieved) delete (row as any).completed_at;
-      await supabase.from("project_milestones").update(row).eq("id", ex.id);
-    } else {
-      await supabase.from("project_milestones").insert({ project_id: projectId, ...row });
-    }
-  }
-
-  const progress = Math.round((100 * done) / STAGES.length);
-  await supabase.from("client_projects").update({
-    progress_percentage: progress,
-    status: progress === 100 ? "completed" : "in_progress",
-    updated_at: new Date().toISOString(),
-  }).eq("id", projectId);
-
-  console.log(`refreshProspectProject client=${clientId} project=${projectId} progress=${progress}%`);
+  // No stage milestones and no percentage any more: they only mirrored the counts above (a "progress" figure
+  // that meant "stages with any activity"). The portal card shows the real numbers from client_outreach_stats,
+  // and progress toward a target is a goal (docs/client-progress-redesign.md). The row stays: it backs the
+  // agent card's state, update requests and comments.
+  console.log(`refreshProspectProject client=${clientId} project=${projectId} discovered=${counts.discovered}`);
 }
