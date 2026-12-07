@@ -4,6 +4,7 @@ import { IMAGE_ELIGIBLE_PLATFORMS, shouldGenerateImage } from "../_shared/social
 import { buildCreativeImage, loadRecentImageLedger, type RecentImage } from "../_shared/social/creativeImagePrompt.ts";
 import { generateGptImage, persistGeneratedImage } from "../_shared/ai/gptImage.ts";
 import { checkPipelineAuth } from "../_shared/core/auth.ts";
+import { withBrandDesign } from "../_shared/social/brandDesign.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -88,6 +89,21 @@ serve(async (req) => {
 
     if (!openaiKey) {
       return json({ error: "OPENAI_API_KEY is not configured" }, 503);
+    }
+
+    // Preview: design one post's image exactly as production would (brand palette and headline included),
+    // save the picture to storage and return it, without touching the post. For checking the look.
+    if (typeof body.preview_post_id === "string") {
+      const { data: post } = await supabase.from("content_calendar").select("id, client_account_id, title, content, platform").eq("id", body.preview_post_id).single();
+      if (!post) return json({ error: "post not found" }, 404);
+      const { data: c } = await supabase.from("client_accounts").select("id, business_name, industry, context_profile").eq("id", post.client_account_id).single();
+      if (!c) return json({ error: "client not found" }, 404);
+      const p = { content: post.content || "", title: post.title, platform: post.platform };
+      const designed = await withBrandDesign(supabase, c, p);
+      const built = await buildCreativeImage(designed, p, await loadRecentImageLedger(supabase, c.id, post.id));
+      const base64 = await generateGptImage(openaiKey, built.prompt, post.platform);
+      const url = await persistGeneratedImage(supabase, base64, `social/preview/${post.id}_${Date.now()}.png`);
+      return json({ preview: true, url, headline: (designed.context_profile as any)?.brand_design?.headline ?? null, style: built.styleId, concept: built.concept, prompt: built.prompt });
     }
 
     // Only content actually sitting in a client's approval queue -- same
@@ -181,9 +197,10 @@ serve(async (req) => {
         // it, so write a new one that must differ from the old.
         const ledger = (ledgerByClient[slot.client_account_id] ??= await loadRecentImageLedger(supabase, slot.client_account_id, slot.id));
         const recent: RecentImage[] = [...(imageFeedback && stored ? [stored] : []), ...ledger];
+        const slotPost = { content: slot.content || "", title: slot.title, platform: slot.platform };
         const built = await buildCreativeImage(
-          client,
-          { content: slot.content || "", title: slot.title, platform: slot.platform },
+          await withBrandDesign(supabase, client, slotPost),
+          slotPost,
           recent,
           imageFeedback ? undefined : stored,
         );

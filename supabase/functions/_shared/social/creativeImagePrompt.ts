@@ -1,5 +1,6 @@
 import { briefForConcept, briefForPrompt, colourPalette, type VisualBrief } from "./visualBrief.ts";
 import { callAI, MODELS } from "../ai/ai.ts";
+import type { BrandDesign } from "./brandDesign.ts";
 import { buildSocialImagePrompt, type ImagePromptClient, type ImagePromptPost } from "./socialImagePrompt.ts";
 
 // Concept-first, photo-real image prompts.
@@ -192,8 +193,10 @@ export interface CreativeImagePrefs {
   image_prefer?: string[];
   /** Concepts of images the client approved: taste examples, never subjects to repeat. */
   image_liked?: string[];
-  /** false turns the branded text layer off for this client (photos are then used as generated). */
+  /** true opts this client in to posts designed in their brand (palette plus a headline set into the image). */
   image_branding?: boolean;
+  /** Set by the caller (loadBrandDesign) per post: the brand palette, typeface and the headline to set into the image. */
+  brand_design?: BrandDesign;
   /** Overrides the per-client colour grade. */
   image_grade?: string;
   /** Colour names work better than hex codes ("deep teal", not "#0F6B6B"). */
@@ -236,13 +239,24 @@ function postSeed(post: ImagePromptPost): string {
   return `${post.title || ""}${post.content || ""}`;
 }
 
-/** Every post image gets the branded text layer unless the client opted out. */
+/** True when this post's image is designed in the client's brand (a headline is set into it). */
 export function brandingOn(prefs: CreativeImagePrefs | undefined): boolean {
-  return prefs?.image_branding !== false;
+  return !!prefs?.brand_design && prefs.image_branding === true;
 }
 
-export const TEXT_SPACE =
-  "Composition: keep the top 40% of the frame and a band along the bottom calm and uncluttered (soft, low-detail wall, sky, foliage or blurred background), because a headline and a button are added over them afterwards. Put the subject in the middle band and never crop it at the top or bottom edge.";
+const TEXT_SPACE =
+  "Composition: keep a calm, low-detail area (soft wall, sky, foliage or blurred background) across the top third for the headline, and never crop the subject at the top or bottom edge.";
+
+/** The typography and palette instructions for a post designed in the client's brand. */
+export function designLines(d: BrandDesign): string[] {
+  const serif = d.font && /serif/i.test(d.font) && !/sans/i.test(d.font) ? ", a refined serif" : "";
+  const face = d.font ? `a bold typeface closely matching ${d.font}${serif}` : "a bold, clean typeface";
+  return [
+    `Brand palette: build the whole image around ${d.colours.join(", ")}. Let those hues appear naturally in the light, the surroundings, the clothing and the props so the picture feels like this brand's, as a photographer would grade a campaign, never as a flat colour wash or overlay.`,
+    `Typography: set ONE headline into the image, exactly these words, spelled exactly: "${d.headline}". Large, bold, ${face}, in ${d.paper} or ${d.ink}, whichever reads best against the area it sits on. Integrate it like a magazine cover: placed in the calm area, matching the scene's light, with a soft shadow or tonal contrast so it is easy to read, never a sticker, a box, a banner or a flat bar. The headline appears ONCE. Do not draw the quotation marks.`,
+    "This headline is the ONLY text. No buttons, no call-to-action pills, no logos, no captions, no watermarks, no other words anywhere; anything that would normally carry writing (a screen, sign, page, label, shirt) shows only soft out-of-focus shapes.",
+  ];
+}
 
 export function pickImageStyle(
   post: ImagePromptPost,
@@ -258,8 +272,8 @@ export function pickImageStyle(
     : IMAGE_STYLES.filter((s) => !s.optIn);
   if (!pool.length) pool = IMAGE_STYLES.filter((s) => !s.optIn);
 
-  // The branded layer prints the headline in the client's own font, so a style that draws its own
-  // title inside the picture would put two headlines on one image.
+  // A designed post carries the headline itself, so a style that draws its own title inside the
+  // picture would put two headlines on one image.
   if (brandingOn(prefs)) {
     const textFree = pool.filter((s) => s.text !== "title");
     if (textFree.length) pool = textFree;
@@ -538,16 +552,18 @@ export async function buildCreativeImage(
 
   const seed = postSeed(post);
   const shared = [
-    style.text === "title"
+    brandingOn(prefs) && style.photographic && style.text !== "title"
+      ? designLines(prefs.brand_design!).join("\n")
+      : style.text === "title"
       ? `Text: render ONLY the short title, once, spelled exactly, large and crisp. Do NOT draw quotation marks around the title. Never repeat the title around a frame or border. ${style.photographic ? "Every other mark on the page is shapes, bars, lines or soft blurred text blocks with no legible labels." : "You may add at most 8 simple chart labels of 1-3 words, large and crisp; leave out any label that would be small."} No other readable words, no logos or watermarks.`
       : `No text of any kind: no letters, numbers, captions, signage, logos or watermarks. Anything that would normally carry text (a screen, page, sign, label, shirt) shows only soft out-of-focus shapes.`,
     ...(never.length ? [`Never show: ${never.join("; ")}.`] : []),
-    ...(brandingOn(prefs) && style.text !== "title" ? [TEXT_SPACE] : []),
+    ...(brandingOn(prefs) && style.photographic && style.text !== "title" ? [TEXT_SPACE] : []),
   ];
 
   let lines: string[];
   if (style.photographic) {
-    const grade = prefs.image_grade || (colourPalette(prefs.visual_brief).length ? `a natural grade that keeps the ${colourPalette(prefs.visual_brief).slice(0, 3).join(", ")} tones true` : "") || pick(GRADES, String(client.id ?? client.business_name), "grade");
+    const grade = prefs.image_grade || (brandingOn(prefs) ? `a graded look built on ${prefs.brand_design!.colours.join(", ")}` : "") || (colourPalette(prefs.visual_brief).length ? `a natural grade that keeps the ${colourPalette(prefs.visual_brief).slice(0, 3).join(", ")} tones true` : "") || pick(GRADES, String(client.id ?? client.business_name), "grade");
     const accent = prefs.brand_colors?.length
       ? `A quiet accent of ${prefs.brand_colors.slice(0, 2).join(" or ")} may appear naturally in a prop, garment or surrounding, never dominant and never as a logo.`
       : "";

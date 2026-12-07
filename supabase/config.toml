@@ -245,6 +245,3 @@ verify_jwt = false
 
 [functions.revert-site-change]
 verify_jwt = false
-
-[functions.brand-post-images]
-verify_jwt = false
