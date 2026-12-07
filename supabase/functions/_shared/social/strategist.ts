@@ -1,13 +1,12 @@
 // deno-lint-ignore-file no-explicit-any
-// The social strategist: turns a client's channel results, audience size, what the cycle review
-// learned and what the client said into this cycle's plan for each channel.
+// The social strategist: the step that acts on the cycle review. When a cycle closes, the review judges its numbers
+// and proposes bets, and the claims layer holds what the client told us; the strategist turns those, plus each
+// channel's results, into this cycle's plan for each channel. It adds no bet system and no switch of its own.
 //
 // Two parts, kept apart on purpose:
 //   - the channel split is arithmetic (channelWeights): explainable, tested, no model involved;
-//   - the wording of each channel's role, themes, format and test is written by a model
+//   - the wording of each channel's role, themes and format is written by a model
 //     (writeStrategistBrief) and then checked: it may not state a figure that is not in the evidence.
-// The review loop (_shared/client/cycleReview.ts) supplies last cycle's verdicts and the bets for this
-// cycle; the strategist acts on them, it does not run a second loop beside it.
 import { callAIJson, MODELS } from "../ai/ai.ts";
 import { playbook } from "../playbooks/index.ts";
 
@@ -20,8 +19,6 @@ export interface ChannelEvidence {
   /** Average views per post (impressions; reach where a platform reports no views). Null = no numbers. */
   avgViews: number | null;
   avgEngagements: number | null;
-  /** Latest follower count an admin entered, or null. */
-  followers: number | null;
 }
 
 export interface PlatformBrief {
@@ -32,20 +29,20 @@ export interface PlatformBrief {
   role: string;
   themes: string[];
   format: string;
-  test: string;
   /** The numbers this channel's share rests on, written by code, never by the model. */
   evidence: string;
 }
 
-export type AudienceMode = "build" | "grow" | "unknown";
-
 export interface SocialBrief {
   version: 1;
   generated_at: string;
-  mode: AudienceMode;
+  /** False in the review's shadow mode: stored for inspection, not used in captions or the split. */
+  live: boolean;
   summary: string;
   platforms: PlatformBrief[];
-  basis: { window_days: number; quota: number; counts: Record<string, number>; weights: Record<string, number>; followers: Record<string, number | null> };
+  /** The social bets the cycle review proposed for this cycle, copied as they are. The strategist writes none of its own. */
+  bets: { change: string; evidence: string }[];
+  basis: { window_days: number; quota: number; counts: Record<string, number>; weights: Record<string, number> };
 }
 
 // A channel with few posts says little, so its numbers are pulled toward the average of all channels
@@ -54,15 +51,6 @@ export interface SocialBrief {
 const PRIOR_POSTS = 6;
 const MIN_SHARE = 0.10;
 const MAX_SHARE = 0.55;
-/** Under this many followers on every channel with a count, the job is building an audience, not optimising one. */
-const SMALL_AUDIENCE = 500;
-
-export function audienceMode(ev: ChannelEvidence[]): AudienceMode {
-  const known = ev.map((e) => e.followers).filter((f): f is number => typeof f === "number");
-  if (!known.length) return "unknown";
-  return known.every((f) => f < SMALL_AUDIENCE) ? "build" : "grow";
-}
-
 /** Shares (0..1, sum 1) from each channel's average views, pulled toward the mean and clamped. */
 export function channelShares(ev: ChannelEvidence[]): Record<string, number> {
   const n = ev.length;
@@ -124,7 +112,6 @@ export function evidenceLine(e: ChannelEvidence, windowDays: number): string {
   } else {
     parts.push(`no posts with numbers in ${windowDays} days`);
   }
-  if (e.followers !== null) parts.push(`${e.followers} followers`);
   return `${label}: ${parts.join(", ")}.`;
 }
 
@@ -151,19 +138,19 @@ export function shapeBrief(
   raw: RawBrief,
   platforms: string[],
   allowedFigures: string,
-): { summary: string; byPlatform: Record<string, { role: string; themes: string[]; format: string; test: string }>; problems: string[] } {
+): { summary: string; byPlatform: Record<string, { role: string; themes: string[]; format: string }>; problems: string[] } {
   const problems: string[] = [];
   const summary = clip(raw?.summary, 400);
-  const byPlatform: Record<string, { role: string; themes: string[]; format: string; test: string }> = {};
+  const byPlatform: Record<string, { role: string; themes: string[]; format: string }> = {};
   for (const p of platforms) {
     const r = raw?.platforms?.[p];
     if (!r) { problems.push(`no entry for ${p}`); continue; }
     const themes = (Array.isArray(r.themes) ? r.themes : []).map((t: unknown) => clip(t, 90)).filter(Boolean).slice(0, 3);
-    const entry = { role: clip(r.role, 200), themes, format: clip(r.format, 160), test: clip(r.test, 200) };
+    const entry = { role: clip(r.role, 200), themes, format: clip(r.format, 160) };
     if (!entry.role || themes.length === 0 || !entry.format) { problems.push(`${p} is missing a role, themes or a format`); continue; }
     byPlatform[p] = entry;
   }
-  const all = [summary, ...Object.values(byPlatform).flatMap((e) => [e.role, e.format, e.test, ...e.themes])].join(" ");
+  const all = [summary, ...Object.values(byPlatform).flatMap((e) => [e.role, e.format, ...e.themes])].join(" ");
   const bad = inventedNumbers(all, allowedFigures);
   if (bad.length) problems.push(`states figures that are not in the evidence: ${bad.slice(0, 4).join(", ")}`);
   return { summary, byPlatform, problems };
@@ -177,7 +164,6 @@ export interface BriefInput {
   pillars: { name: string; description: string }[];
   evidence: ChannelEvidence[];
   windowDays: number;
-  mode: AudienceMode;
   shares: Record<string, number>;
   /** What the cycle review and the client's feedback taught us (claims, rules, preferences). */
   learned: string[];
@@ -186,34 +172,32 @@ export interface BriefInput {
 }
 
 /** A plain brief when the model is unavailable or keeps inventing figures. Says only what the numbers say. */
-export function fallbackBrief(input: BriefInput): { summary: string; byPlatform: Record<string, { role: string; themes: string[]; format: string; test: string }> } {
+export function fallbackBrief(input: BriefInput): { summary: string; byPlatform: Record<string, { role: string; themes: string[]; format: string }> } {
   const themes = (input.pillars.length ? input.pillars.map((p) => p.name) : input.services).slice(0, 3);
   const ranked = Object.entries(input.shares).sort((a, b) => b[1] - a[1]);
   const lead = ranked[0]?.[0];
-  const byPlatform: Record<string, { role: string; themes: string[]; format: string; test: string }> = {};
+  const byPlatform: Record<string, { role: string; themes: string[]; format: string }> = {};
   for (const [p] of ranked) {
     byPlatform[p] = {
       role: p === lead ? "Main channel this cycle: most of the posts go here." : "Supporting channel: steady, lower volume.",
       themes: themes.length ? themes : ["what the business does for its customers"],
       format: "Short text post with one image.",
-      test: "",
     };
   }
   return { summary: "Posts follow what each channel has returned so far; the numbers are small, so this is a working plan, not a verdict.", byPlatform };
 }
 
-export async function writeStrategistBrief(input: BriefInput): Promise<{ summary: string; byPlatform: Record<string, { role: string; themes: string[]; format: string; test: string }>; usedFallback: boolean }> {
+export async function writeStrategistBrief(input: BriefInput): Promise<{ summary: string; byPlatform: Record<string, { role: string; themes: string[]; format: string }>; usedFallback: boolean }> {
   const platforms = input.evidence.map((e) => e.platform);
   const evidenceText = input.evidence.map((e) => evidenceLine(e, input.windowDays)).join("\n");
   const shareText = Object.entries(input.shares).map(([p, s]) => `${PLATFORM_LABEL[p] ?? p}: ${Math.round(s * 100)}% of posts`).join("; ");
   const allowed = `${evidenceText} ${shareText} ${JSON.stringify(input.review ?? {})} ${input.learned.join(" ")}`;
-  const system = `${playbook("social-strategist")}\nReturn JSON: {"summary": string, "platforms": {${platforms.map((p) => `"${p}": {"role": string, "themes": [string], "format": string, "test": string}`).join(", ")}}}.`;
+  const system = `${playbook("social-strategist")}\nReturn JSON: {"summary": string, "platforms": {${platforms.map((p) => `"${p}": {"role": string, "themes": [string], "format": string}`).join(", ")}}}.`;
   const user = [
     `Business: ${input.businessName}${input.industry ? ` (${input.industry})` : ""}`,
     input.services.length ? `Services: ${input.services.join(", ")}` : "",
     input.audience ? `Audience: ${input.audience.slice(0, 300)}` : "",
     input.pillars.length ? `Content pillars (use these, do not invent new ones):\n${input.pillars.map((p) => `- ${p.name}: ${p.description}`).join("\n")}` : "",
-    `Audience size: ${input.mode === "build" ? "small on every channel with a count: the job is building an audience" : input.mode === "grow" ? "established on at least one channel" : "unknown"}.`,
     `Results by channel:\n${evidenceText}`,
     `Planned split of this cycle's posts (set by arithmetic, do not change it): ${shareText}`,
     input.learned.length ? `What we have learned about this client (rules, preferences, learnings):\n${input.learned.map((l) => `- ${l}`).join("\n")}` : "",

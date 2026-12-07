@@ -6,8 +6,9 @@ import { buildSocialBrief } from "../_shared/social/socialBrief.ts";
 
 // Builds the social strategy brief for one client's current cycle.
 //   { client_id }                 -> returns the brief, saves nothing (a dry run)
-//   { client_id, apply: true }    -> saves it on the cycle; also fixes the cycle's channel split when the
-//                                    client has context_profile.strategist = true and no split is set yet
+//   { client_id, apply: true }    -> saves it on the cycle; what happens next follows the cycle review's setting
+//                                    for the client (off: refused, shadow: stored only, live: used for captions and,
+//                                    when the client left the default equal split, the cycle's channel split)
 // Admin or internal callers only.
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });

@@ -183,29 +183,33 @@ only written in a playbook, because a prompt can be ignored.
 
 ### Social strategist
 
-Plans each cycle's channels from results, audience size and feedback. Code in
-`_shared/social/strategist.ts` and `socialBrief.ts`; the function is `build-social-brief`.
+The step in the cycle loop that acts on the cycle review. Code in `_shared/social/strategist.ts` and
+`socialBrief.ts`; the cycle step is `social_brief` in `start-client-cycle`; `build-social-brief` runs it on demand.
 
-- **Inputs.** Per channel, over the last 56 days: posts, average views (reach where a channel reports no
-  views) from `post_metrics`; follower counts from `client_audience_stats` (typed in by an admin, because
-  Post for Me returns no follower counts for LinkedIn, Instagram, Facebook or X); what the cycle review and
-  the client's feedback taught us (`client_claims` rules, preferences and learnings, plus the review's
-  verdicts and bets, see `_shared/client/cycleReview.ts`); the client's content pillars.
-- **Channel split.** Arithmetic, not a model (`channelShares`): each channel's average views, pulled toward
-  the average of all channels so a few posts do not decide it, kept between 10% and 55% of the cycle's posts.
-  It feeds the same allocator the scheduler already uses (`allocateCounts`), so every channel keeps at least
-  one post.
+One loop, one switch. When a cycle closes, the cycle review (`_shared/client/cycleReview.ts`) judges the
+numbers and proposes bets, and the claims layer holds what the client told us. The strategist reads those plus
+each channel's results (`post_metrics`, last 56 days) and writes the new cycle's plan. It adds no bet system and
+no setting of its own: it follows the review's setting (`admin_settings` `cycle_review`, per client):
+
+| Setting | What the strategist does |
+| --- | --- |
+| off | nothing |
+| shadow | builds the brief and stores it on `client_cycles.social_brief`; captions and the split ignore it |
+| live | captions get each channel's line, and the cycle's split of posts is set from it |
+
+- **Channel split.** Arithmetic, not a model (`channelShares`): each channel's average views, pulled toward the
+  average of all channels so a few posts do not decide it, kept between 10% and 55% of the cycle's posts, fed to
+  the scheduler's own allocator (`allocateCounts`) so every channel keeps at least one post. It only sets the
+  split when the client left the default equal weights in `client_channel_plan` and the scheduler has not
+  already fixed the cycle's split. A split the client chose is never changed.
 - **The brief.** A model (playbook `social-strategist`) writes each channel's role, 2 or 3 themes (from the
-  pillars only), format and one test. Code rejects any figure not in the evidence and falls back to a plain
-  brief after two tries. The evidence line shown per channel is written by code.
-- **Where it goes.** Saved on `client_cycles.social_brief`. `fill-scheduled-content` adds the channel's line
-  to each caption prompt. For clients with `context_profile.strategist = true`, the cycle rollover
-  (`start-client-cycle`, step `social_brief`) also fixes the cycle's channel split from it, only when the
-  scheduler has not already fixed one. Everyone else keeps the split they chose.
-- **Dry run.** `build-social-brief` with `{"client_id": "..."}` returns the brief and saves nothing;
-  add `"apply": true` to save it.
-- **Closing the loop.** The test written for a channel is judged by next cycle's review like any other bet,
-  and the review's verdicts and the client's feedback feed the next brief.
+  content pillars only) and format. Code rejects any figure not in the evidence and falls back to a plain brief
+  after two tries. The evidence line per channel is written by code. The bets shown are the review's own social
+  bets, copied as they are: the strategist writes none.
+- **Dry run.** `build-social-brief` with `{"client_id": "..."}` returns the brief and saves nothing; add
+  `"apply": true` to save it (refused when the review is off for that client).
+- **Not included yet.** Audience size (followers): Post for Me returns none for LinkedIn, Instagram, Facebook
+  or X, so there is no source yet. Email has no strategist yet.
 
 ### Known limits
 
