@@ -1,5 +1,5 @@
 import { assertEquals, assertStringIncludes } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import { assembleAdPrompt, adModeOn, type AdPromptArgs } from "./adCreative.ts";
+import { assembleAdPrompt, adModeOn, cleanScene, type AdPromptArgs } from "./adCreative.ts";
 
 const base: AdPromptArgs = {
   businessName: "Hey Girl Hey",
@@ -50,4 +50,9 @@ Deno.test("ad mode needs the opt-in, the template flag and a brand design", () =
   assertEquals(adModeOn({ brand_design: d, image_branding: true } as any), false);
   assertEquals(adModeOn({ image_branding: true, ad_template: true } as any), false);
   assertEquals(adModeOn(undefined), false);
+});
+
+Deno.test("cleanScene drops sentences about text and quoted lines", () => {
+  const raw = "Three women sit on a couch in soft light. The headline floats calmly in the upper third: \u201cYour safety circle, your way.\u201d One holds a mug. A sign reads welcome.";
+  assertEquals(cleanScene(raw), "Three women sit on a couch in soft light. One holds a mug.");
 });

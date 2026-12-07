@@ -56,12 +56,51 @@ export async function loadAdReferences(supabase: any, clientId: string): Promise
 
 interface AdIdea { angle: string; scene: string }
 
+/**
+ * The scene describes the picture, never the words in it: the exact headline is supplied separately.
+ * Drop any sentence that talks about text or that carries a quoted line, so the image model cannot
+ * pick up a second, different headline from the scene.
+ */
+export function cleanScene(raw: string): string {
+  // A quoted span becomes a sentence break, so the sentence introducing it goes and the next one stays.
+  const flat = raw.replace(/["\u201c][^"\u201d]*["\u201d]/g, " . ").replace(/\s+/g, " ").trim();
+  const sentences = flat.match(/[^.!?]+[.!?]*/g) ?? [];
+  return sentences
+    .map((x) => x.trim())
+    .filter((x) => x && !/\b(headline|caption|slogan|tagline|text|words?|typography|overlay|reads?|says?)\b/i.test(x) && !/["“”]/.test(x))
+    .join(" ");
+}
+
+/** A second, cheap opinion on whether the scene shows what the caption is about. Fails open if the check itself errors. */
+async function sceneMatchesCaption(
+  post: { title?: string | null; content?: string | null },
+  subject: string,
+  scene: string,
+): Promise<{ ok: boolean; reason: string }> {
+  try {
+    const out = await callAIJson<{ ok?: boolean; reason?: string }>({
+      model: MODELS.fast,
+      source: "ad-scene-check",
+      maxTokens: 120,
+      messages: [
+        { role: "system", content: `You check that an ad picture is about the social post it accompanies. Someone who reads only the caption and then sees this scene must think "yes, that is what the post is about". Reject scenes that only share a general mood, or that show something the caption never mentions (for example a suitcase or travel when the caption is about check-ins or emergency contacts). Return JSON: {"ok": true|false, "reason": "one short sentence, what is missing"}.` },
+        { role: "user", content: `Caption:\n${(post.content || post.title || "").slice(0, 900)}\n\nIntended subject: ${subject}\n\nScene: ${scene}` },
+      ],
+    });
+    return { ok: out.ok !== false, reason: String(out.reason ?? "").slice(0, 200) || "does not show the caption's subject" };
+  } catch (e) {
+    console.warn("[ad] scene check failed, accepting the scene:", e instanceof Error ? e.message : e);
+    return { ok: true, reason: "" };
+  }
+}
+
 async function writeAdIdea(
   client: { business_name: string; industry?: string | null },
   post: { title?: string | null; content?: string | null },
   prefs: CreativeImagePrefs & { ui_brief?: string },
   hasScreens: boolean,
   recentConcepts: string[],
+  retryNote?: string,
 ): Promise<AdIdea | null> {
   const overused = overusedMotifs(recentConcepts);
   const facts = [
@@ -72,12 +111,12 @@ async function writeAdIdea(
     prefs.location ? `Location: ${prefs.location}` : "",
   ].filter(Boolean).join("\n");
   try {
-    const out = await callAIJson<Partial<AdIdea>>({
+    const out = await callAIJson<Partial<AdIdea> & { subject?: string }>({
       model: MODELS.creative,
       source: "ad-creative-idea",
       maxTokens: 450,
       messages: [
-        { role: "system", content: `${playbook("fb-ig-ad")}\nReturn JSON: {"angle": "one of pain point | outcome | identity | curiosity, with a few words on how", "scene": "3 to 4 sentences: who is in frame and what they are doing, where, the moment, the light, and how the product is shown"}.` },
+        { role: "system", content: `${playbook("fb-ig-ad")}\nReturn JSON: {"subject": "the ONE concrete thing, action or situation this caption is actually about, in 6 to 14 words, taken from the caption itself and not its general mood (e.g. 'a woman texting her trip itinerary to three friends'); a travel or suitcase scene is wrong unless the caption is about travel", "angle": "one of pain point | outcome | identity | curiosity, with a few words on how", "scene": "3 to 4 sentences that visibly show the subject: who is in frame and what they are doing, where, the moment, the light, and how the product is shown. Describe only the picture: no headline, no quoted words, no mention of any text"}.` },
         { role: "user", content: [
           `Business: ${client.business_name}${client.industry ? ` (${client.industry})` : ""}`,
           facts,
@@ -86,12 +125,25 @@ async function writeAdIdea(
           hasScreens || prefs.ui_brief ? "The product screen may appear on a phone or laptop in the scene (its content is supplied separately; do not describe the screen's interface in the scene)." : "Do not show any device screen with an interface; show the product through the people and the moment.",
           prefs.image_never?.length ? `Never show: ${prefs.image_never.join("; ")}.` : "",
           overused.length ? `Recent images already leaned on ${overused.join(", ")}. Avoid them.` : "",
+          retryNote ? `Your last scene was rejected because: ${retryNote}. Show the caption's own subject this time.` : "",
         ].filter(Boolean).join("\n") },
       ],
     });
-    const scene = String(out.scene ?? "").trim();
+    const scene = cleanScene(String(out.scene ?? ""));
     const angle = String(out.angle ?? "").replace(/\|/g, "/").trim();
-    return scene.length > 40 ? { angle: angle || "outcome", scene } : null;
+    const subject = String(out.subject ?? "").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "");
+    if (scene.length <= 40 || subject.length < 8) return null;
+    // The picture has to be about this caption, not a pretty scene that happens to fit the brand.
+    const verdict = await sceneMatchesCaption(post, subject, scene);
+    if (!verdict.ok) {
+      if (!retryNote) {
+        console.warn(`[ad] scene did not match the caption (${verdict.reason}); rewriting once`);
+        return writeAdIdea(client, post, prefs, hasScreens, recentConcepts, verdict.reason);
+      }
+      console.warn(`[ad] scene still did not match the caption (${verdict.reason}); using the plain photo path`);
+      return null;
+    }
+    return { angle: angle || "outcome", scene: `${subject}. ${scene}` };
   } catch (e) {
     console.warn("[ad] idea failed:", e instanceof Error ? e.message : e);
     return null;
