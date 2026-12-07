@@ -55,3 +55,10 @@ Deno.test("an instruction in never_say is kept as written, a bare word gets the 
   const held = p.record.map((r, i) => ({ id: String(i), kind: "rule", value: r.value, status: "active", data: { mirrors: "never_say" } }));
   assertEquals(plan({ neverSay: ["Always shorten posts", "cheap"], held }), { record: [], close: [] });
 });
+
+Deno.test("an ambiguous leading verb is a phrase to avoid, not an instruction", () => {
+  assertEquals(ruleText("Use for hiring or selection decisions"), "Never say: Use for hiring or selection decisions");
+  assertEquals(ruleText("Make guarantees"), "Never say: Make guarantees");
+  assertEquals(ruleText("Avoid jargon"), "Avoid jargon");
+  assertEquals(viewRuleText("Use for hiring or selection decisions"), ruleText("Use for hiring or selection decisions"));
+});
