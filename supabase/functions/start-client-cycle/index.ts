@@ -7,6 +7,7 @@ import { tierPolicy } from "../_shared/billing/tierPolicy.ts";
 import { hasBusinessContext } from "../_shared/client/businessContext.ts";
 import { refineClientContext } from "../_shared/client/contextRefine.ts";
 import { upsertSocialStrategy } from "../_shared/social/socialStrategy.ts";
+import { buildSocialBrief } from "../_shared/social/socialBrief.ts";
 import { clientIdsWithMailbox } from "../_shared/outreach/outreachMailbox.ts";
 import { ensureClientICP, nextDiscoveryFocus, previousDiscoveryFocuses } from "../_shared/outreach/icp.ts";
 import { recordOutcome } from "../_shared/client/outcomes.ts";
@@ -319,6 +320,22 @@ async function planSteps(
     return res.projectId
       ? { status: "ok", detail: `${res.pillars.length} pillars` }
       : { status: "error", detail: "strategy generation failed" };
+  });
+
+  // The strategist: this cycle's plan for each channel from the numbers, the audience size and what the review
+  // and the client's feedback taught us. Only for clients switched on (context_profile.strategist), and it never
+  // blocks planning: a failure here leaves the cycle on the client's own channel split.
+  await run("social_brief", async () => {
+    if ((client.context_profile as any)?.strategist !== true) return { status: "skipped", detail: "strategist not switched on" };
+    if (!hasBusinessContext(client)) return notReady("business context incomplete");
+    try {
+      const out = await buildSocialBrief(supabase, clientId, { apply: true, learned });
+      if ("error" in out) return { status: "skipped", detail: out.error };
+      return { status: "ok", detail: out.applied === "snapshot" ? "channel split set from the brief" : out.applied };
+    } catch (e) {
+      console.error(`start-client-cycle: social brief failed for ${clientId}:`, e);
+      return { status: "skipped", detail: "brief failed; the client's own split is used" };
+    }
   });
 
   await run("social_schedule", async () => {

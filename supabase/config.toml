@@ -245,3 +245,6 @@ verify_jwt = false
 
 [functions.revert-site-change]
 verify_jwt = false
+
+[functions.build-social-brief]
+verify_jwt = true

@@ -1,3 +1,5 @@
+import { channelBriefLine } from "../_shared/social/socialBrief.ts";
+import type { SocialBrief } from "../_shared/social/strategist.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { cleanGeneratedText } from "../_shared/core/textSanitize.ts";
 import { checkPipelineAuth } from "../_shared/core/auth.ts";
@@ -252,6 +254,8 @@ serve(async (req) => {
     // Cache each client's social pillars. Which pillar a post serves is picked
     // per slot from recent usage (pickPillar), so rotation survives across runs.
     const pillarsByClient: Record<string, { name: string; description: string }[]> = {};
+    // Each client's strategy brief for the current cycle (what each channel is for), read once per client.
+    const briefByClient: Record<string, SocialBrief | null> = {};
 
     for (const slot of slots) {
       if (Date.now() - startedAt > LOOP_BUDGET_MS) {
@@ -328,8 +332,15 @@ serve(async (req) => {
               narrative,
             })
           : null;
+        if (!(slot.client_account_id in briefByClient)) {
+          const { data: cyc } = await supabase.from("client_cycles").select("social_brief")
+            .eq("client_account_id", slot.client_account_id).in("status", ["planning", "active"])
+            .order("period_end", { ascending: false }).limit(1).maybeSingle();
+          briefByClient[slot.client_account_id] = (cyc?.social_brief as SocialBrief | null) ?? null;
+        }
         const rot: Rotation = {
           index: postsBefore ?? 0,
+          channelBrief: channelBriefLine(briefByClient[slot.client_account_id], slot.platform),
           format,
           brief,
           recentOpenings: isSocialPost ? recentOpenings : [],
@@ -886,6 +897,8 @@ interface Rotation {
   /** Story-led pillar with no verified story: write an illustrative scenario. */
   narrative?: boolean;
   pillarDescription?: string;
+  /** What this channel is for this cycle, from the cycle's strategy brief (empty when there is none). */
+  channelBrief?: string;
   /** Recent topics already posted under the chosen pillar. */
   pillarTopics: string[];
 }
@@ -925,6 +938,7 @@ function buildPrompt(
   const pillarLine = pillar
     ? `\nCONTENT PILLAR (anchor this post to this theme from the client's social plan): ${pillar}${rot?.pillarDescription ? ` -- ${rot.pillarDescription}` : ""}`
     : "";
+  const channelLine = rot?.channelBrief ? `\nCHANNEL PLAN (this channel's job this cycle; let it shape the angle and the form, never invent facts from it): ${rot.channelBrief}` : "";
   // Round-robin through the client's own services / differentiators / angle
   // menu by post position. A fixed services[0] / "Pick ONE angle" made every
   // post for a platform land on the same pitch even though pillars rotated.
@@ -963,7 +977,7 @@ ${clientContext}
 
 ${brandSection}
 PLATFORM: ${platform}
-${seasonTalk ? `CURRENT MONTH: ${month} (${season} season)` : "TIMING: do not mention the month, the season or the weather in this post."}${pillarLine}${workingLine}
+${seasonTalk ? `CURRENT MONTH: ${month} (${season} season)` : "TIMING: do not mention the month, the season or the weather in this post."}${pillarLine}${channelLine}${workingLine}
 
 RULES:
 - Write ONLY the final content — no labels, preamble, meta-commentary, or "here is your post" phrases
