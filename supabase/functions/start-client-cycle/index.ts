@@ -7,6 +7,7 @@ import { tierPolicy } from "../_shared/billing/tierPolicy.ts";
 import { hasBusinessContext } from "../_shared/client/businessContext.ts";
 import { refineClientContext } from "../_shared/client/contextRefine.ts";
 import { upsertSocialStrategy } from "../_shared/social/socialStrategy.ts";
+import { buildSocialBrief } from "../_shared/social/socialBrief.ts";
 import { clientIdsWithMailbox } from "../_shared/outreach/outreachMailbox.ts";
 import { ensureClientICP, nextDiscoveryFocus, previousDiscoveryFocuses } from "../_shared/outreach/icp.ts";
 import { recordOutcome } from "../_shared/client/outcomes.ts";
@@ -260,7 +261,7 @@ async function rolloverClient(
   return { client_id: clientId, cycle_id: cycle.id, cycle_no: cycle.cycle_no, status, steps };
 }
 
-const PLAN_STEP_NAMES = ["learn", "social_strategy", "social_schedule", "prospect_discovery"];
+const PLAN_STEP_NAMES = ["learn", "social_strategy", "social_schedule", "prospect_discovery", "social_brief"];
 const RETRYABLE = "retry_when_ready";
 
 /** A skip caused by onboarding not being finished yet; the sweep re-runs it once it is. */
@@ -351,6 +352,26 @@ async function planSteps(
     const r = await callFn(fn, body);
     discovery.discovered = r.discovered ?? 0;
     return { status: "ok", detail: `${r.discovered ?? 0} new via ${fn}` };
+  });
+
+  // Last on purpose: the brief is only read by the daily caption fill, so it must never starve scheduling or
+  // prospect discovery of time in a run that is close to its limit.
+  // The strategist: acts on what the review above concluded, once per cycle. It follows the review's own setting
+  // (off / shadow / live), writes only the cycle's brief (never the channel split) and never blocks planning.
+  await run("social_brief", async () => {
+    if (!hasBusinessContext(client)) return notReady("business context incomplete");
+    try {
+      const out = await buildSocialBrief(supabase, clientId, { apply: true });
+      if ("error" in out) {
+        if (out.error.startsWith("this cycle already")) return { status: "ok", detail: "brief already built this cycle" };
+        // No connected channel yet is onboarding not being finished: retry once it is, like the steps around it.
+        return out.error.startsWith("no active, connected") ? notReady(out.error) : { status: "skipped", detail: out.error };
+      }
+      return { status: "ok", detail: out.brief.live ? "live: captions use the brief" : "shadow: brief stored, not used" };
+    } catch (e) {
+      console.error(`start-client-cycle: social brief failed for ${clientId}:`, e);
+      return { status: "skipped", detail: "brief failed; captions are written without it" };
+    }
   });
 
   return { steps, discovery };

@@ -28,6 +28,7 @@ interface CycleOverviewRow {
 const STEP_LABELS: Record<string, string> = {
   learn: "Learn",
   social_strategy: "Strategy",
+  social_brief: "Channel brief",
   social_schedule: "Schedule",
   prospect_discovery: "Prospects",
 };
