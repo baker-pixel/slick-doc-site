@@ -5,24 +5,24 @@ const STRIPE_API = "https://api.stripe.com/v1";
 
 export type PlanTier = "foundation" | "growth" | "transformation";
 
-// Sandbox price IDs; override per environment with STRIPE_PRICE_<TIER> secrets
-// when switching to live mode.
-const DEFAULT_PRICE_IDS: Record<PlanTier, string> = {
-  foundation: "price_1UNwYnHaqELPL5HRoGaZGZvO",
-  growth: "price_1UPgjKHaqELPL5HRjLhmAYOt",
-  transformation: "price_1UPgk0HaqELPL5HRCEhpBjnI",
-};
+const PLAN_TIERS: PlanTier[] = ["foundation", "growth", "transformation"];
+
+// Price IDs come only from STRIPE_PRICE_<TIER> secrets. There is deliberately no
+// hardcoded fallback: a default would be a sandbox ID, and a missing secret must
+// fail loudly rather than quietly charge (or fail to charge) against the wrong mode.
+function configuredPriceId(tier: PlanTier): string | null {
+  return Deno.env.get(`STRIPE_PRICE_${tier.toUpperCase()}`) || null;
+}
 
 export function priceIdForTier(tier: PlanTier): string {
-  return Deno.env.get(`STRIPE_PRICE_${tier.toUpperCase()}`) ?? DEFAULT_PRICE_IDS[tier];
+  const id = configuredPriceId(tier);
+  if (!id) throw new Error(`STRIPE_PRICE_${tier.toUpperCase()} is not configured`);
+  return id;
 }
 
 export function tierForPriceId(priceId: string | null | undefined): PlanTier | null {
   if (!priceId) return null;
-  for (const tier of Object.keys(DEFAULT_PRICE_IDS) as PlanTier[]) {
-    if (priceIdForTier(tier) === priceId) return tier;
-  }
-  return null;
+  return PLAN_TIERS.find((tier) => configuredPriceId(tier) === priceId) ?? null;
 }
 
 /** Stripe's form encoding: nested objects as a[b], arrays as a[0]. */

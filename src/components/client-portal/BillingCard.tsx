@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { pricingData, type TierId } from "@/lib/pricingData";
-import { hasLiveSubscription, useBilling, useBillingActions } from "@/hooks/use-billing";
+import { graceDeadline, hasLiveSubscription, useBilling, useBillingActions } from "@/hooks/use-billing";
 
 const TIER_LABELS: Record<string, string> = {
   foundation: "SYSTEM Foundation",
@@ -50,6 +50,7 @@ export function BillingCard({ clientAccountId, justCheckedOut }: BillingCardProp
 
   const live = hasLiveSubscription(billing);
   const price = pricingData[billing.tier as TierId]?.price;
+  const deadline = ["past_due", "unpaid"].includes(billing.subscription_status) ? graceDeadline(billing) : null;
   const confirming = justCheckedOut && !live;
 
   return (
@@ -79,9 +80,9 @@ export function BillingCard({ clientAccountId, justCheckedOut }: BillingCardProp
                 Subscribe to activate your {TIER_LABELS[billing.tier] ?? "plan"} services.
               </p>
             )}
-            {billing.subscription_status === "past_due" && (
+            {deadline && (
               <p className="text-sm font-medium text-red-700">
-                Your last payment didn't go through. Update your card to restore your services.
+                Update your card by {format(deadline, "MMM d, h:mm a")} to avoid a pause in services.
               </p>
             )}
           </div>

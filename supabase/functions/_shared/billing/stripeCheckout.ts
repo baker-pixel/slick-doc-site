@@ -93,7 +93,7 @@ export async function createCheckoutSession(
     status: "all",
     limit: 10,
   });
-  if (subs.data.some((s) => ["active", "trialing", "past_due"].includes(s.status))) {
+  if (subs.data.some((s) => ["active", "trialing", "past_due", "unpaid"].includes(s.status))) {
     throw new Error("This account already has a subscription. Use Manage billing to update it.");
   }
 

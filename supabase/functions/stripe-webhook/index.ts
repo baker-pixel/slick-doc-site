@@ -39,6 +39,29 @@ async function findAccount(supabase: Supabase, opts: { clientId?: string | null;
   return null;
 }
 
+/**
+ * Stripe does not guarantee delivery order: an older subscription.updated can
+ * land after a newer one and would write stale status. Always act on the
+ * subscription's current state, falling back to the event payload only if the
+ * API call fails.
+ */
+async function freshSubscription(sub: any) {
+  if (!sub?.id) return sub;
+  try {
+    return await stripeRequest("GET", `/subscriptions/${sub.id}`);
+  } catch (e) {
+    console.warn("stripe-webhook: could not refetch subscription, using event payload", sub.id, e);
+    return sub;
+  }
+}
+
+function invoiceSubscriptionId(inv: any): string | null {
+  const direct = typeof inv.subscription === "string" ? inv.subscription : inv.subscription?.id;
+  if (direct) return direct;
+  const nested = inv.parent?.subscription_details?.subscription;
+  return typeof nested === "string" ? nested : nested?.id ?? null;
+}
+
 async function syncSubscription(supabase: Supabase, sub: any) {
   const acct = await findAccount(supabase, {
     clientId: sub.metadata?.client_account_id,
@@ -82,7 +105,7 @@ async function syncSubscription(supabase: Supabase, sub: any) {
     update.tier = tier;
     update.plan_tier = tier;
   }
-  if (status === "past_due") {
+  if (status === "past_due" || status === "unpaid") {
     if (!acct.payment_failed_at) update.payment_failed_at = new Date().toISOString();
   } else if (status === "active" || status === "trialing") {
     update.payment_failed_at = null;
@@ -303,7 +326,10 @@ async function activatePaidSignup(supabase: Supabase, acct: any) {
   ];
   for (const [fn, body] of steps) {
     const { error: e } = await supabase.functions.invoke(fn, { body });
-    if (e) console.error(`stripe-webhook: ${fn} failed for ${acct.id}:`, e);
+    if (e) {
+      console.error(`stripe-webhook: ${fn} failed for ${acct.id}:`, e);
+      await alertActivationGap(supabase, acct, `${fn} failed: ${e.message ?? e}`);
+    }
   }
 
   const { data: invitation, error: invErr } = await supabase
@@ -311,7 +337,12 @@ async function activatePaidSignup(supabase: Supabase, acct: any) {
     .insert({ client_account_id: acct.id, email: acct.email, first_name: acct.first_name, invited_by: "Stripe checkout" })
     .select("id, token")
     .single();
-  if (invErr) throw invErr;
+  if (invErr) {
+    // The account is already active, so a webhook retry would skip this whole
+    // function. Alert an admin instead of failing silently.
+    await alertActivationGap(supabase, acct, `could not create the portal invitation: ${invErr.message}`);
+    return;
+  }
 
   const { error: sendErr } = await supabase.functions.invoke("send-client-invite", {
     body: {
@@ -322,7 +353,21 @@ async function activatePaidSignup(supabase: Supabase, acct: any) {
       token: invitation.token,
     },
   });
-  if (sendErr) console.error("stripe-webhook: send-client-invite failed:", sendErr);
+  if (sendErr) {
+    console.error("stripe-webhook: send-client-invite failed:", sendErr);
+    await alertActivationGap(supabase, acct, `the portal invite email failed: ${sendErr.message ?? sendErr}`);
+  }
+}
+
+async function alertActivationGap(supabase: Supabase, acct: any, what: string) {
+  await logAlert(supabase, {
+    source: "stripe-webhook",
+    alertType: "paid_signup_incomplete",
+    severity: "critical",
+    title: `Paid signup needs manual follow-up: ${acct.business_name}`,
+    message: `${acct.business_name} paid and was activated, but ${what}. Re-send the invite from the admin panel.`,
+    sourceId: acct.id,
+  }).catch((e) => console.error("alert failed:", e));
 }
 
 async function handleEvent(supabase: Supabase, event: any) {
@@ -333,7 +378,7 @@ async function handleEvent(supabase: Supabase, event: any) {
     case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted":
-      return syncSubscription(supabase, obj);
+      return syncSubscription(supabase, await freshSubscription(obj));
     case "invoice.finalized":
     case "invoice.updated":
     case "invoice.voided":
@@ -343,8 +388,16 @@ async function handleEvent(supabase: Supabase, event: any) {
     case "invoice.paid": {
       const acct = await upsertInvoice(supabase, obj);
       if (acct) {
-        await supabase.from("client_accounts").update({ payment_failed_at: null }).eq("id", acct.id);
-        await enforce(supabase, acct);
+        // A paid invoice does not by itself mean the subscription is healthy
+        // (it could be an older invoice or a $0 one). Sync the subscription's
+        // real state: that clears payment_failed_at and resumes only if it is
+        // now active.
+        const subId = invoiceSubscriptionId(obj);
+        if (subId) {
+          await syncSubscription(supabase, await freshSubscription({ id: subId }));
+        } else {
+          await enforce(supabase, acct);
+        }
         startCycleFor(supabase, acct.id, obj);
       }
       return;
@@ -375,6 +428,15 @@ serve(async (req) => {
   if (!valid) return errorResponse("Invalid signature", 400);
 
   const event = JSON.parse(raw);
+
+  // Sandbox and live events must never mix: a sandbox event carrying a real
+  // client's id would otherwise rewrite that client's live billing state.
+  const secretKey = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
+  const keyIsLive = /^(sk|rk)_live_/.test(secretKey);
+  if (typeof event.livemode === "boolean" && event.livemode !== keyIsLive) {
+    console.warn(`stripe-webhook: ignoring ${event.livemode ? "live" : "test"}-mode event ${event.id}`);
+    return jsonResponse({ received: true, ignored: "livemode mismatch" });
+  }
   const supabase = serviceClient();
 
   // Claim the event id. A repeat id is a duplicate (already completed), an

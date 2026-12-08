@@ -27,13 +27,15 @@ serve(async (req) => {
     if (error) throw error;
     if (!acct?.stripe_customer_id) return errorResponse("No billing profile yet. Subscribe first.", 400);
 
+    const portalConfig = Deno.env.get("STRIPE_PORTAL_CONFIG");
+    if (!portalConfig) throw new Error("STRIPE_PORTAL_CONFIG is not configured");
+
     let session: { url: string };
     try {
       session = await stripeRequest<{ url: string }>("POST", "/billing_portal/sessions", {
         customer: acct.stripe_customer_id,
-        // Sandbox portal config (cards, invoices, cancel at period end, plan
-        // switch). Override with STRIPE_PORTAL_CONFIG for live mode.
-        configuration: Deno.env.get("STRIPE_PORTAL_CONFIG") ?? "bpc_1UPh3cHaqELPL5HRfZY84lQs",
+        // Portal config (cards, invoices, cancel at period end, plan switch).
+        configuration: portalConfig,
         return_url: `${portalOrigin(origin)}/portal?tab=invoices`,
       });
     } catch (e) {

@@ -1,6 +1,6 @@
 // Pure decision helpers for duplicate-payment protection (unit-tested).
 
-const LIVE_STATUSES = ["active", "trialing", "past_due"];
+const LIVE_STATUSES = ["active", "trialing", "past_due", "unpaid"];
 
 /**
  * A second *paid* subscription arriving for an account that already has a

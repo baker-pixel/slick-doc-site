@@ -5,9 +5,9 @@ import { checkPipelineAuth } from "../_shared/core/auth.ts";
 import { applyBillingDecision, isBillingEnforced } from "../_shared/billing/billingGate.ts";
 import { sendServicesPausedEmail } from "../_shared/billing/billingEmail.ts";
 
-// Hourly sweep. Webhooks handle the instant transitions (payment succeeded,
-// subscription canceled, payment failed); this catches accounts that never
-// subscribed or whose status drifted.
+// Daily sweep (13:07 UTC). Webhooks handle the instant transitions (payment succeeded,
+// subscription canceled); this catches the time-based ones: past_due accounts
+// whose grace window just ended, and accounts that never subscribed.
 serve(async (req) => {
   const preflight = handleOptions(req);
   if (preflight) return preflight;

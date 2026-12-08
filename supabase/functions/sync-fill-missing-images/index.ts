@@ -195,6 +195,7 @@ serve(async (req) => {
     const { data: clients } = await supabase
       .from("client_accounts")
       .select("id, business_name, industry, context_profile")
+      .eq("status", "active") // paused/cancelled clients get no image spend
       .in("id", clientIds);
     const clientMap = Object.fromEntries((clients || []).map((c: any) => [c.id, c]));
 
