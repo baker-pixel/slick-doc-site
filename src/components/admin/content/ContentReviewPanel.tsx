@@ -8,11 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
-import { RefreshCw, Edit, X, FileText, Mail, Megaphone, Eye, Send, Loader2, Sparkles, Share2, ImageIcon, CalendarClock, AlertTriangle, CheckCircle2, Lock } from "lucide-react";
+import { RefreshCw, Edit, X, FileText, Mail, Megaphone, Eye, Send, Loader2, Sparkles, Share2, ImageIcon } from "lucide-react";
 import { AiFixCard } from "@/components/admin/shared/AiFixCard";
 import { callAdminApi } from "@/lib/admin-api";
 import { getEdgeErrorMessage, friendlyEdgeMessage, describeError } from "@/lib/edge-error";
-import { contentStage, isAutoSent, STAGE_TABS, type StageInfo, type StageTone } from "@/lib/contentLifecycle";
+import { contentStage, STAGE_TABS, type StageInfo, type StageTone } from "@/lib/contentLifecycle";
 
 interface GeneratedContent {
   id: string;
@@ -60,80 +60,6 @@ interface ApprovalLifecycleInfo {
   reviewed_at: string | null;
   feedback: string | null;
   submitted_at: string | null;
-}
-
-interface LifecycleStep {
-  label: string;
-  done: boolean;
-  detail?: string;
-  failed?: boolean;
-}
-
-function buildLifecycle(
-  content: GeneratedContent,
-  cal: CalendarLifecycleInfo | undefined,
-  appr: ApprovalLifecycleInfo | undefined,
-): LifecycleStep[] {
-  const qa = content.metadata?.qa as { score?: number } | undefined;
-  // "Sent" means a row exists in the client's approval queue -- not that
-  // generated_content.status says "approved", which can be set without one.
-  const sentToClient = !!appr;
-  const clientRejected = appr?.status === "rejected" || appr?.status === "changes_requested";
-  const clientApproved = appr?.status === "approved";
-  const published = cal?.status === "published" || content.status === "published";
-  const scheduled = clientApproved && !!cal?.scheduled_for && !published;
-  const failed = cal?.status === "failed" || appr?.publish_status === "failed";
-
-  return [
-    { label: "Drafted", done: true, detail: qa ? `QA ${qa.score}/10` : undefined },
-    { label: isAutoSent(content) ? "Auto-sent to client" : "Sent to client", done: sentToClient },
-    {
-      label: clientRejected ? (appr?.status === "rejected" ? "Client declined" : "Changes requested") : "Client approved",
-      done: clientApproved || clientRejected,
-      failed: clientRejected,
-      detail: appr?.feedback || undefined,
-    },
-    { label: "Scheduled", done: scheduled || published, detail: cal?.scheduled_for ? new Date(cal.scheduled_for).toLocaleDateString() : undefined },
-    {
-      label: failed ? "Publish failed" : "Published",
-      done: published || failed,
-      failed,
-      detail: failed ? (cal?.error_message ?? undefined) : cal?.published_at ? new Date(cal.published_at).toLocaleDateString() : undefined,
-    },
-  ];
-}
-
-// Compact step trail spanning generated_content -> content_approvals ->
-// content_calendar, so admins can see where a piece actually is (sent to
-// client? scheduled? published? did publishing fail?) without opening three
-// different screens.
-function LifecycleStrip({ content, cal, appr }: { content: GeneratedContent; cal?: CalendarLifecycleInfo; appr?: ApprovalLifecycleInfo }) {
-  const steps = buildLifecycle(content, cal, appr);
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 text-[11px] mb-1">
-      {steps.map((step, i) => (
-        <span key={step.label} className="flex items-center gap-1.5">
-          <span
-            className={
-              step.failed
-                ? "flex items-center gap-0.5 text-destructive"
-                : step.done
-                  ? "flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400"
-                  : "flex items-center gap-0.5 text-muted-foreground/50"
-            }
-            title={step.detail}
-          >
-            {step.failed ? <AlertTriangle className="w-3 h-3" /> : step.done ? <CheckCircle2 className="w-3 h-3" /> : null}
-            {step.label}
-          </span>
-          {i < steps.length - 1 && <span className="text-muted-foreground/30">→</span>}
-        </span>
-      ))}
-      {cal?.platform && (
-        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 ml-1">{cal.platform}</Badge>
-      )}
-    </div>
-  );
 }
 
 export const ContentReviewPanel = ({ clientId, adminPassword }: { clientId?: string; adminPassword: string }) => {
@@ -266,6 +192,12 @@ export const ContentReviewPanel = ({ clientId, adminPassword }: { clientId?: str
       {stage.label}
     </Badge>
   );
+
+  // Scheduled posts show the day they go out; everything else the day it was drafted.
+  const cardDate = (c: GeneratedContent) => {
+    const when = calendarByContentId[c.id]?.scheduled_for || c.created_at;
+    return new Date(when).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  };
 
   const formatContentType = (type: string) => {
     return type.split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
@@ -442,7 +374,7 @@ export const ContentReviewPanel = ({ clientId, adminPassword }: { clientId?: str
   const tabCounts: Record<string, number> = {};
   for (const t of STAGE_TABS) tabCounts[t.key] = staged.filter((x) => t.stages.includes(x.stage.stage)).length;
   const activeTab = STAGE_TABS.find((t) => t.key === selectedTab);
-  const visible = selectedTab === "all" ? staged : staged.filter((x) => activeTab?.stages.includes(x.stage.stage));
+  const visible = staged.filter((x) => activeTab?.stages.includes(x.stage.stage));
 
   const contentTypes = [...new Set(contents.map((c) => c.content_type))];
 
@@ -452,7 +384,7 @@ export const ContentReviewPanel = ({ clientId, adminPassword }: { clientId?: str
         <div>
           <h2 className="text-2xl font-bold">Content Review</h2>
           <p className="text-sm text-muted-foreground">
-            Social posts are drafted and sent to clients automatically. This list shows where each piece really is and what, if anything, needs you.
+            Drafts go to clients automatically once they pass QA. Only what needs you shows under "Needs action".
           </p>
         </div>
         <div className="flex gap-2">
@@ -489,9 +421,6 @@ export const ContentReviewPanel = ({ clientId, adminPassword }: { clientId?: str
             </Button>
           );
         })}
-        <Button size="sm" variant={selectedTab === "all" ? "default" : "ghost"} onClick={() => setSelectedTab("all")}>
-          All <span className="ml-2 text-[11px] text-muted-foreground">{staged.length}</span>
-        </Button>
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -536,12 +465,11 @@ export const ContentReviewPanel = ({ clientId, adminPassword }: { clientId?: str
             <Card key={content.id} className="flex flex-col">
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 text-muted-foreground">
+                  <div className="flex items-center gap-2 text-muted-foreground min-w-0">
                     {getContentTypeIcon(content.content_type)}
-                    <span className="text-xs">{formatContentType(content.content_type)}</span>
-                    {calendarByContentId[content.id]?.platform && (
-                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">{calendarByContentId[content.id].platform}</Badge>
-                    )}
+                    <span className="text-xs truncate">
+                      {calendarByContentId[content.id]?.platform || formatContentType(content.content_type)}
+                    </span>
                   </div>
                   {getStageBadge(stage)}
                 </div>
@@ -549,7 +477,7 @@ export const ContentReviewPanel = ({ clientId, adminPassword }: { clientId?: str
                   {content.title || "Untitled"}
                 </CardTitle>
                 <p className="text-xs text-muted-foreground">
-                  {content.client_accounts?.business_name} • {new Date(content.created_at).toLocaleDateString()}
+                  {content.client_accounts?.business_name} • {cardDate(content)}
                 </p>
               </CardHeader>
               <CardContent className="flex-1 flex flex-col">
@@ -560,29 +488,21 @@ export const ContentReviewPanel = ({ clientId, adminPassword }: { clientId?: str
                     className="w-full h-32 object-cover rounded-md mb-3 border"
                   />
                 )}
-                <div className="flex-1 mb-3">
-                  <p className="text-sm text-muted-foreground line-clamp-4">
-                    {content.content.length > 200 ? `${content.content.substring(0, 200)}…` : content.content}
+                <p className="text-sm text-muted-foreground line-clamp-4 flex-1 mb-3">{content.content}</p>
+                {stage.hint && (
+                  <p className={`text-xs mb-1 ${stage.tone === "bad" ? "text-destructive" : "text-amber-700 dark:text-amber-400"}`}>
+                    {stage.hint}
                   </p>
-                </div>
-                <p className={`text-xs mb-2 ${stage.tone === "bad" ? "text-destructive" : stage.tone === "action" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>
-                  {stage.hint}
-                </p>
-                <LifecycleStrip content={content} cal={calendarByContentId[content.id]} appr={approvalByContentId[content.id]} />
+                )}
                 <div className="flex gap-2 flex-wrap mt-3">
                   <Button size="sm" variant="outline" onClick={() => setPreviewContent(content)}>
                     <Eye className="w-3 h-3 mr-1" />
                     Preview
                   </Button>
-                  {stage.canEdit ? (
+                  {stage.canEdit && (
                     <Button size="sm" variant="outline" onClick={() => handleEdit(content)}>
                       <Edit className="w-3 h-3 mr-1" />
                       Edit
-                    </Button>
-                  ) : (
-                    <Button size="sm" variant="outline" disabled title="The client already approved this — the text is locked.">
-                      <Lock className="w-3 h-3 mr-1" />
-                      Locked
                     </Button>
                   )}
                   {stage.canSend && (
@@ -625,22 +545,10 @@ export const ContentReviewPanel = ({ clientId, adminPassword }: { clientId?: str
             </p>
           </DialogHeader>
 
-          {previewContent && (
-            <div className="mt-2 p-3 rounded-lg border bg-muted/30">
-              <p className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
-                <CalendarClock className="w-3.5 h-3.5" /> Lifecycle
-              </p>
-              <LifecycleStrip
-                content={previewContent}
-                cal={calendarByContentId[previewContent.id]}
-                appr={approvalByContentId[previewContent.id]}
-              />
-              {approvalByContentId[previewContent.id]?.feedback && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  Client feedback: "{approvalByContentId[previewContent.id]?.feedback}"
-                </p>
-              )}
-            </div>
+          {previewContent && (stageOf(previewContent).hint || approvalByContentId[previewContent.id]?.feedback) && (
+            <p className="text-sm text-muted-foreground">
+              {stageOf(previewContent).hint || `Client said: “${approvalByContentId[previewContent.id]?.feedback}”`}
+            </p>
           )}
 
           {previewContent && calendarByContentId[previewContent.id]?.image_url && (

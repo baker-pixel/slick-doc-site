@@ -11,7 +11,6 @@
 export type ContentStage =
   | "needs_review"      // drafted, waiting on the admin
   | "changes_requested" // client asked for changes; admin must edit + resend
-  | "not_sent"          // marked approved internally but never reached the client's queue
   | "with_client"       // in the client's Approvals tab, awaiting their decision
   | "scheduled"         // client approved; waiting to publish
   | "published"
@@ -24,7 +23,7 @@ export interface StageInfo {
   stage: ContentStage;
   label: string;
   tone: StageTone;
-  // One line telling the admin what is going on / what happens next.
+  // Extra detail worth showing (client feedback, publish error). Empty when the label says it all.
   hint: string;
   // Admin can still change the text. With the client it syncs to their copy;
   // once the client has approved, the text is locked.
@@ -48,16 +47,12 @@ export interface CalendarLike {
 }
 
 export const STAGE_TABS: { key: string; label: string; stages: ContentStage[] }[] = [
-  { key: "action", label: "Needs action", stages: ["needs_review", "changes_requested", "not_sent"] },
+  { key: "action", label: "Needs action", stages: ["needs_review", "changes_requested"] },
   { key: "with_client", label: "With client", stages: ["with_client"] },
   { key: "scheduled", label: "Scheduled", stages: ["scheduled"] },
   { key: "published", label: "Published", stages: ["published"] },
   { key: "problems", label: "Problems", stages: ["failed", "rejected"] },
 ];
-
-export function isAutoSent(content: ContentLike): boolean {
-  return content.metadata?.source === "fill-scheduled-content";
-}
 
 export function contentStage(
   content: ContentLike,
@@ -67,7 +62,7 @@ export function contentStage(
   const none = { canEdit: false, canSend: false, canReject: false };
 
   if (cal?.status === "published" || content.status === "published") {
-    return { stage: "published", label: "Published", tone: "done", hint: "Live on the platform.", ...none };
+    return { stage: "published", label: "Published", tone: "done", hint: "", ...none };
   }
   if (cal?.status === "failed" || appr?.publish_status === "failed") {
     return {
@@ -81,18 +76,18 @@ export function contentStage(
   if (appr?.status === "approved") {
     return {
       stage: "scheduled",
-      label: cal?.status === "scheduled" ? "Scheduled" : "Approved by client",
+      label: "Scheduled",
       tone: "good",
-      hint: "Client approved. It publishes automatically at the scheduled time — text is locked.",
+      hint: "",
       ...none,
     };
   }
   if (appr?.status === "pending") {
     return {
       stage: "with_client",
-      label: isAutoSent(content) ? "Auto-sent to client" : "Sent to client",
+      label: "With client",
       tone: "waiting",
-      hint: "Waiting for the client to approve. Edits you make sync to their copy.",
+      hint: "",
       canEdit: true,
       canSend: false,
       canReject: false,
@@ -101,7 +96,7 @@ export function contentStage(
   if (appr?.status === "changes_requested" || content.status === "changes_requested") {
     return {
       stage: "changes_requested",
-      label: "Client wants changes",
+      label: "Changes requested",
       tone: "action",
       hint: appr?.feedback ? `Client said: “${appr.feedback}”` : "Edit the draft, then send it back to the client.",
       canEdit: true,
@@ -110,25 +105,14 @@ export function contentStage(
     };
   }
   if (appr?.status === "rejected" || content.status === "rejected") {
-    return { stage: "rejected", label: "Rejected", tone: "bad", hint: "Rejected — won't be published.", ...none };
+    return { stage: "rejected", label: "Rejected", tone: "bad", hint: "", ...none };
   }
-  // No approval row from here on.
-  if (content.status === "approved" || content.status === "client_approved") {
-    return {
-      stage: "not_sent",
-      label: "Not sent to client",
-      tone: "action",
-      hint: "Marked approved, but it never reached the client's Approvals tab. Send it to continue.",
-      canEdit: true,
-      canSend: true,
-      canReject: true,
-    };
-  }
+  // No approval row from here on: not with the client yet.
   return {
     stage: "needs_review",
-    label: "Needs your review",
+    label: "Needs review",
     tone: "action",
-    hint: "Review it, then send it to the client for sign-off.",
+    hint: "",
     canEdit: true,
     canSend: true,
     canReject: true,
