@@ -39,9 +39,9 @@ export function quotaOf(kind: ComposerKind, tier: string | null | undefined, use
 }
 
 export function quotaMessage(q: ComposerQuota): string {
-  const what = q.kind === "text" ? "AI posts" : "AI images";
+  const what = q.kind === "text" ? (q.limit === 1 ? "AI post" : "AI posts") : (q.limit === 1 ? "AI image" : "AI images");
   const when = new Date(q.resetsAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  return `You've used all ${q.limit} ${what} included in your plan this month. It resets on ${when}. You can still write and schedule posts by hand.`;
+  return `You've used ${q.limit === 1 ? "the" : "all"} ${q.limit} ${what} included in your plan this month. It resets on ${when}. You can still write and schedule posts by hand.`;
 }
 
 export interface ClientForQuota { id: string; tier?: string | null; onboarded_at?: string | null; created_at?: string | null }
