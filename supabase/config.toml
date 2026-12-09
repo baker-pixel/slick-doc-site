@@ -248,3 +248,6 @@ verify_jwt = false
 
 [functions.build-social-brief]
 verify_jwt = true
+
+[functions.sync-post-metrics]
+verify_jwt = false
