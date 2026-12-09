@@ -3,6 +3,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/core/http.ts";
 import { callAI, AIError, NO_FABRICATION_GUARDRAIL } from "../_shared/ai/ai.ts";
 import { checkClientOrAdminAuth } from "../_shared/core/auth.ts";
+import { buildComposerPrompt, pickComposerPlatform, splitHashtags } from "../_shared/social/composerPrompt.ts";
+import { getClientBrandKit, brandKitToPromptBlock } from "../_shared/client/brandKit.ts";
+import { usableClaimsByClient, claimsToPrompt } from "../_shared/client/claims.ts";
+import { buildCreativeImage } from "../_shared/social/image/creativeImagePrompt.ts";
+import { composerUsage, reserveComposerUse, releaseComposerUse, quotaMessage } from "../_shared/billing/composerQuota.ts";
+import { generateGptImage, persistGeneratedImage } from "../_shared/ai/gptImage.ts";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -11,8 +17,11 @@ serve(async (req) => {
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
+  // A reserved plan allowance, given back if the generation fails.
+  let reservationId: string | null = null;
+
   try {
-    const { clientAccountId, platforms, topic, tone, wordCount, password } = await req.json();
+    const { clientAccountId, platforms, topic, tone, wordCount, password, action, content: existingContent } = await req.json();
 
     if (!clientAccountId) throw new Error("clientAccountId is required");
 
@@ -24,59 +33,60 @@ serve(async (req) => {
       });
     }
 
-    // Fetch company context
+    // The same grounding the scheduled pipeline uses: verified facts, never-say
+    // rules, brand voice and the client's own standing rules.
     const { data: client, error: clientErr } = await sb
       .from("client_accounts")
-      .select("business_name, industry, website_summary, context_profile")
+      .select("id, business_name, industry, website_summary, context_profile, tier, onboarded_at, created_at")
       .eq("id", clientAccountId)
       .single();
 
     if (clientErr || !client) throw new Error("Client not found");
 
     const clientName = client.business_name || "the business";
-    const industry = client.industry || "";
-    const websiteSummary = client.website_summary ||
-      (client.context_profile as Record<string, string> | null)?.website_summary || "";
+    const platform = pickComposerPlatform(platforms);
 
-    // Use first platform for style; fall back to linkedin
-    const VALID_PLATFORMS = ["facebook", "instagram", "linkedin", "twitter"];
-    const rawPlatform = (Array.isArray(platforms) ? platforms[0] : platforms) || "linkedin";
-    const platform = VALID_PLATFORMS.includes(String(rawPlatform).toLowerCase())
-      ? String(rawPlatform).toLowerCase()
-      : "linkedin";
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    // Admins testing on a client's behalf are not metered; a portal client is held to their plan.
+    const metered = auth.role !== "admin";
 
-    const platformStyles: Record<string, string> = {
-      facebook: "casual, friendly, community-focused with emojis. 150-250 characters.",
-      instagram: "visual, trendy, with 5-10 relevant hashtags. 100-150 characters + hashtags.",
-      linkedin: "professional, insightful, thought leadership. 200-300 characters.",
-      twitter: "concise, punchy, trending. Max 280 characters with 2-3 hashtags.",
-    };
+    if (action === "usage") {
+      return json({ usage: await composerUsage(sb, client) });
+    }
 
-    const style = platformStyles[platform];
+    const kind = action === "image" ? "image" : "text";
+    if (metered) {
+      const r = await reserveComposerUse(sb, client, kind);
+      if (!r.ok) return json({ error: quotaMessage(r.quota), code: "quota_exceeded", usage: await composerUsage(sb, client) }, 429);
+      reservationId = r.id;
+    }
+
+    if (action === "image") {
+      const imageUrl = await generateComposerImage(sb, client, platform, String(topic ?? ""), String(existingContent ?? ""));
+      return json({ imageUrl, usage: await composerUsage(sb, client) });
+    }
+
+    if (!topic || !String(topic).trim()) throw new Error("topic is required");
+
+    let brandBlock = "";
+    try {
+      const kit = await getClientBrandKit(sb, clientAccountId);
+      const hasVoice = kit.voice.tone_descriptors.length > 0 || !!kit.voice.value_proposition ||
+        !!kit.voice.tagline || kit.voice.messaging_pillars.length > 0;
+      if (hasVoice) brandBlock = brandKitToPromptBlock(kit);
+    } catch (e) { console.error("generate-social-content: brand kit failed (continuing without):", e); }
+
+    let standingRules = "";
+    try {
+      const claims = (await usableClaimsByClient(sb, [clientAccountId]))[clientAccountId] ?? [];
+      if (claims.length) standingRules = claimsToPrompt(claims, 1200);
+    } catch (e) { console.error("generate-social-content: claims failed (continuing without):", e); }
+
     const brandTone = tone ? String(tone).slice(0, 50) : "professional";
-
-    // Cap word count — min 20, max 300
-    const targetWords = typeof wordCount === "number" && wordCount > 0
-      ? Math.min(Math.max(wordCount, 20), 300)
-      : 100;
-
-    const prompt = `Create a compelling social media post for ${clientName}${industry ? ` (${industry} industry)` : ""} for ${platform}.
-
-Style: ${style}
-Brand tone: ${brandTone}
-Target length: approximately ${targetWords} words (excluding hashtags)
-${websiteSummary ? `\nBusiness context: ${websiteSummary}` : ""}
-${topic ? `\nTopic/Theme: ${topic}` : ""}
-
-The post should:
-- Be engaging and authentic
-- Match the brand's ${brandTone} tone of voice
-- Include a clear call-to-action
-- Match the platform's best practices
-- Be approximately ${targetWords} words long
-- Be ready to post as-is
-
-Return ONLY the post content. No quotes, no explanations.`;
+    const { system, prompt } = buildComposerPrompt({
+      client, platform, topic: String(topic), tone: brandTone, wordCount, brandBlock, standingRules,
+    });
 
     console.log("Generating content for:", clientName, platform, "tone:", brandTone);
 
@@ -84,11 +94,12 @@ Return ONLY the post content. No quotes, no explanations.`;
     try {
       rawContent = (await callAI({
         source: "generate-social-content",
-        system: `You are a professional social media copywriter. Write platform-native content that feels authentic and drives engagement. Return ONLY the post text — no commentary, no quotes around the post.${NO_FABRICATION_GUARDRAIL}`,
+        system: `${system}${NO_FABRICATION_GUARDRAIL}`,
         prompt,
         maxTokens: 1024,
       })).trim();
     } catch (aiErr) {
+      if (reservationId) { await releaseComposerUse(sb, reservationId); reservationId = null; }
       if (aiErr instanceof AIError && aiErr.status === 429) {
         return new Response(
           JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
@@ -104,19 +115,18 @@ Return ONLY the post content. No quotes, no explanations.`;
       throw aiErr;
     }
 
-    // Extract hashtags from content, strip them from the body, deduplicate
-    const hashtagMatches = rawContent.match(/#\w+/g) || [];
-    const hashtags = [...new Set(hashtagMatches.map((h: string) => h.slice(1).toLowerCase()))];
-    const content = rawContent.replace(/#\w+/g, "").replace(/\s{2,}/g, " ").trim();
+    // Only a trailing hashtag line is split off; a #word inside a sentence stays in the copy.
+    const { content, hashtags } = splitHashtags(rawContent);
 
     console.log("Generated content length:", content.length, "hashtags:", hashtags.length);
 
     return new Response(
-      JSON.stringify({ content, hashtags }),
+      JSON.stringify({ content, hashtags, usage: await composerUsage(sb, client) }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: unknown) {
     console.error("Error generating content:", error);
+    if (reservationId) await releaseComposerUse(sb, reservationId);
     try {
       await sb.from("automation_alerts").insert({
         alert_type: "function_error",
@@ -138,3 +148,19 @@ Return ONLY the post content. No quotes, no explanations.`;
     );
   }
 });
+
+// Returns the stored image URL; throws a user-safe Error when it cannot.
+// deno-lint-ignore no-explicit-any
+async function generateComposerImage(sb: any, client: any, platform: string, topic: string, content: string): Promise<string> {
+  const openaiKey = Deno.env.get("OPENAI_API_KEY");
+  if (!openaiKey) throw new Error("Image generation is not available right now.");
+  if (!content.trim()) throw new Error("Write or generate the post first, so the image can match it.");
+
+  // Concept, style, brand colours and the client's "never show" list come from the same
+  // builder the scheduled posts use; if its concept step fails it falls back to a plain prompt.
+  const built = await buildCreativeImage(client, { content: content.slice(0, 2000), title: topic.slice(0, 200), platform });
+  const finalPrompt = `${built.prompt.trim()} Clean negative space. No logos or watermarks.`;
+
+  const base64 = await generateGptImage(openaiKey, finalPrompt, platform);
+  return await persistGeneratedImage(sb, base64, `social/${platform}/${crypto.randomUUID()}_${Date.now()}.png`);
+}

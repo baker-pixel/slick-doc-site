@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { getEdgeErrorMessage, friendlyEdgeMessage, describeError } from "@/lib/edge-error";
-import { Sparkles, Send, Save, Loader2, Linkedin, Instagram, Twitter, Facebook, Copy, CalendarDays } from "lucide-react";
+import { Sparkles, Send, Save, Loader2, Linkedin, Instagram, Twitter, Facebook, Copy, CalendarDays, ImageIcon, RefreshCw, X } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 
 interface SocialPostComposerProps {
@@ -37,6 +38,9 @@ const WORD_COUNTS = [
   { value: "250", label: "Extended (~250 words)" },
 ];
 
+interface Quota { used: number; limit: number; remaining: number; resetsAt: string }
+interface ComposerUsage { text: Quota; image: Quota }
+
 export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps) {
   const [topic, setTopic] = useState("");
   const [tone, setTone] = useState("professional");
@@ -47,11 +51,53 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
+  const [withImage, setWithImage] = useState(true);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageLoading, setImageLoading] = useState(false);
+  const [usage, setUsage] = useState<ComposerUsage | null>(null);
+
+  // Allowance for this billing period. Best effort: if it can't load, the server still enforces the limit.
+  const refreshUsage = useCallback(async () => {
+    const { data } = await supabase.functions.invoke("generate-social-content", {
+      body: { clientAccountId, action: "usage" },
+    });
+    if (data?.usage) setUsage(data.usage);
+  }, [clientAccountId]);
+  useEffect(() => { void refreshUsage(); }, [refreshUsage]);
+
+  const textLeft = usage ? usage.text.remaining : null;
+  const imageLeft = usage ? usage.image.remaining : null;
+  const resetLabel = usage ? new Date(usage.text.resetsAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 
   const togglePlatform = (id: string) => {
     setSelectedPlatforms((prev) =>
       prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
     );
+  };
+
+  const generateImage = async (content: string) => {
+    if (!content.trim()) {
+      toast({ title: "Write the post first", description: "The image is built from the post, so generate or write it first.", variant: "destructive" });
+      return;
+    }
+    setImageLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-social-content", {
+        body: { clientAccountId, action: "image", platforms: selectedPlatforms, topic, content },
+      });
+      if (error || data?.error) {
+        const msg = await getEdgeErrorMessage(error, data);
+        throw new Error(msg ? friendlyEdgeMessage(msg) : "Could not generate the image. Please try again.");
+      }
+      setImageUrl(data?.imageUrl || null);
+      if (data?.usage) setUsage(data.usage);
+    } catch (err) {
+      void refreshUsage();
+      console.error("Error generating image:", err);
+      toast({ title: "Image failed", description: `${describeError(err)} Your post text is unaffected.`, variant: "destructive" });
+    } finally {
+      setImageLoading(false);
+    }
   };
 
   const handleGenerate = async () => {
@@ -81,11 +127,16 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
         throw new Error(msg ? friendlyEdgeMessage(msg) : "Could not generate content. Please try again.");
       }
 
-      setGeneratedContent(data?.content || "");
+      const text: string = data?.content || "";
+      setGeneratedContent(text);
       setHashtags(data?.hashtags || []);
+      setImageUrl(null);
       toast({ title: "Content generated!", description: "Review and edit the post before saving." });
+      if (data?.usage) setUsage(data.usage);
+      if (withImage && text && (data?.usage?.image?.remaining ?? 1) > 0) void generateImage(text);
     } catch (err) {
       console.error("Error generating content:", err);
+      void refreshUsage();
       toast({ title: "Generation failed", description: describeError(err), variant: "destructive" });
     } finally {
       setGenerating(false);
@@ -123,6 +174,7 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
           topic,
           tone,
           hashtags,
+          ...(imageUrl ? { image_url: imageUrl } : {}),
         },
       }));
 
@@ -142,6 +194,7 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
 
       setGeneratedContent("");
       setHashtags([]);
+      setImageUrl(null);
       setTopic("");
       setScheduledAt("");
     } catch (err) {
@@ -152,8 +205,11 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
     }
   };
 
-  const activePlatform = PLATFORMS.find((p) => selectedPlatforms.includes(p.id));
-  const maxChars = activePlatform?.maxChars || 3000;
+  // One body goes to every selected platform, so the strictest limit applies.
+  const maxChars = Math.min(
+    ...PLATFORMS.filter((p) => selectedPlatforms.includes(p.id)).map((p) => p.maxChars),
+    3000,
+  );
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -169,6 +225,12 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
+          {usage && (
+            <p className={cn("text-xs", textLeft === 0 ? "text-destructive" : "text-muted-foreground")}>
+              {usage.text.remaining} of {usage.text.limit} AI posts and {usage.image.remaining} of {usage.image.limit} AI images left this month · resets {resetLabel}
+            </p>
+          )}
+
           {/* Platform Selection */}
           <div className="space-y-2">
             <label className="text-sm font-medium">Platforms</label>
@@ -240,8 +302,21 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
             </div>
           </div>
 
+          {/* Image option */}
+          <label className="flex items-start gap-2.5 cursor-pointer">
+            <Checkbox checked={withImage && imageLeft !== 0} disabled={imageLeft === 0} onCheckedChange={(v) => setWithImage(v === true)} className="mt-0.5" />
+            <span className="text-sm">
+              <span className="font-medium">Also create an image</span>
+              <span className="block text-muted-foreground">
+                {imageLeft === 0
+                  ? `You've used this month's AI images; they reset ${resetLabel}.`
+                  : "Built from your post and brand, sized for the platform. You can regenerate or remove it."}
+              </span>
+            </span>
+          </label>
+
           {/* Generate Button */}
-          <Button onClick={handleGenerate} disabled={generating} className="w-full gap-2">
+          <Button onClick={handleGenerate} disabled={generating || textLeft === 0} className="w-full gap-2">
             {generating ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -275,6 +350,30 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
             className="min-h-[200px] resize-none"
           />
 
+          {/* Image */}
+          {(imageUrl || imageLoading || generatedContent) && (
+            <div className="space-y-2">
+              {imageLoading ? (
+                <div className="flex h-40 items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Creating image…
+                </div>
+              ) : imageUrl ? (
+                <div className="relative">
+                  <img src={imageUrl} alt="AI-generated image for this post" className="w-full rounded-lg border object-contain max-h-72 bg-background" />
+                  <Button size="icon" variant="secondary" className="absolute right-2 top-2 h-7 w-7" onClick={() => setImageUrl(null)} aria-label="Remove image">
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ) : null}
+              {!imageLoading && generatedContent.trim() && (
+                <Button variant="outline" size="sm" className="w-full gap-1.5" disabled={imageLeft === 0} onClick={() => generateImage(generatedContent)}>
+                  {imageUrl ? <RefreshCw className="h-3.5 w-3.5" /> : <ImageIcon className="h-3.5 w-3.5" />}
+                  {imageUrl ? "Regenerate image" : "Generate image"}
+                </Button>
+              )}
+            </div>
+          )}
+
           {/* Hashtags */}
           {hashtags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
@@ -304,7 +403,7 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
             <Button
               variant="outline"
               onClick={() => handleSave("draft")}
-              disabled={saving || !generatedContent.trim()}
+              disabled={saving || imageLoading || !generatedContent.trim()}
               className="flex-1 gap-1.5"
             >
               <Save className="h-3.5 w-3.5" />
@@ -312,7 +411,7 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
             </Button>
             <Button
               onClick={() => handleSave("now")}
-              disabled={saving || !generatedContent.trim()}
+              disabled={saving || imageLoading || !generatedContent.trim()}
               className="flex-1 gap-1.5"
             >
               <Send className="h-3.5 w-3.5" />
@@ -322,7 +421,7 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
           <div className="flex gap-3">
             <Button
               onClick={() => handleSave("scheduled")}
-              disabled={saving || !generatedContent.trim() || !scheduledAt}
+              disabled={saving || imageLoading || !generatedContent.trim() || !scheduledAt}
               className="w-full gap-1.5"
               variant="secondary"
             >

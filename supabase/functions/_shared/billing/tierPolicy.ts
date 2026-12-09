@@ -25,6 +25,7 @@ export interface TierPolicy {
     contentTypes: string[];
     /** target published posts per month (content scheduling) */
     postsPerMonth: number;
+    composer: { textPerMonth: number; imagesPerMonth: number };
   };
   prospect: {
     enabled: boolean;
@@ -58,7 +59,7 @@ const POLICIES: Record<Tier, TierPolicy> = {
   foundation: {
     tier: "foundation",
     seo: { crawlPages: 5, crawlMaxPages: 100, reauditCadenceDays: 90, applyMode: "off" },
-    social: { contentTypes: ["social_post"], postsPerMonth: 4 },
+    social: { contentTypes: ["social_post"], postsPerMonth: 4, composer: { textPerMonth: 20, imagesPerMonth: 8 } },
     prospect: { enabled: false, discoveryBatch: 0, listUpload: false, maxListSize: 0, dailySendCap: 0 },
     aiVisibility: { enabled: false, promptsPerMonth: 0 },
     reporting: { weekly: false, monthly: true },
@@ -66,7 +67,7 @@ const POLICIES: Record<Tier, TierPolicy> = {
   growth: {
     tier: "growth",
     seo: { crawlPages: 10, crawlMaxPages: 300, reauditCadenceDays: 30, applyMode: "key_pages" },
-    social: { contentTypes: ["google_post", "social_post", "email_newsletter"], postsPerMonth: 12 },
+    social: { contentTypes: ["google_post", "social_post", "email_newsletter"], postsPerMonth: 12, composer: { textPerMonth: 60, imagesPerMonth: 30 } },
     prospect: { enabled: true, discoveryBatch: 10, listUpload: false, maxListSize: 0, dailySendCap: 40 },
     aiVisibility: { enabled: true, promptsPerMonth: 8 },
     reporting: { weekly: true, monthly: true },
@@ -74,7 +75,7 @@ const POLICIES: Record<Tier, TierPolicy> = {
   transformation: {
     tier: "transformation",
     seo: { crawlPages: 15, crawlMaxPages: 1000, reauditCadenceDays: 30, applyMode: "full" },
-    social: { contentTypes: ["google_post", "social_post", "email_newsletter"], postsPerMonth: 20 },
+    social: { contentTypes: ["google_post", "social_post", "email_newsletter"], postsPerMonth: 20, composer: { textPerMonth: 150, imagesPerMonth: 75 } },
     prospect: { enabled: true, discoveryBatch: 20, listUpload: true, maxListSize: 5000, dailySendCap: 80 },
     aiVisibility: { enabled: true, promptsPerMonth: 8 },
     reporting: { weekly: true, monthly: true },
