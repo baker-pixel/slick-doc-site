@@ -2,10 +2,10 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkAdminAuth, isServiceRequest } from "../_shared/core/auth.ts";
 import { IMAGE_ELIGIBLE_PLATFORMS, shouldGenerateImage } from "../_shared/social/image/socialImagePrompt.ts";
-import { buildCreativeImage, loadRecentImageLedger, type RecentImage } from "../_shared/social/image/creativeImagePrompt.ts";
+import { loadRecentImageLedger, type RecentImage } from "../_shared/social/image/creativeImagePrompt.ts";
 import { buildGptImageEditBody, buildGptImageRequestBody } from "../_shared/ai/gptImage.ts";
-import { adModeOn, buildAdImage, loadAdReferences, type AdRef } from "../_shared/social/image/adCreative.ts";
-import { withBrandDesign } from "../_shared/social/image/brandDesign.ts";
+import { loadAdReferences, type AdRef } from "../_shared/social/image/adCreative.ts";
+import { planPostImage } from "../_shared/social/image/postImage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -242,20 +242,14 @@ serve(async (req) => {
         : undefined;
       const ledger = (ledgerByClient[slot.client_account_id] ??= await loadRecentImageLedger(supabase, slot.client_account_id, slot.id));
       const slotPost = { content: slot.content || "", title: slot.title, platform: slot.platform };
-      const designed = await withBrandDesign(supabase, client, slotPost);
-
-      const adSlot = adModeOn(designed.context_profile as any) && ["instagram", "facebook"].includes(slot.platform);
-      if (adSlot && editLines.length >= MAX_EDIT_LINES) continue; // next run picks it up
-      let adRefs: AdRef[] = [];
-      if (adSlot) {
-        adRefs = (refsByClient[client.id] ??= await loadAdReferences(supabase, client.id));
-        // Logo first, then screens, until the per-slot byte budget is used up.
-        let used = 0;
-        adRefs = adRefs.filter((r) => (used += r.bytes.length) <= MAX_REF_BYTES_PER_SLOT);
-      }
-      const adBuilt = adSlot ? await buildAdImage(designed, slotPost, adRefs, ledger, stored?.styleId === "ad_template" ? stored.concept : undefined) : null;
-      const useAd = !!adBuilt && !adBuilt.usedFallback;
-      const built = useAd ? adBuilt! : await buildCreativeImage(designed, slotPost, ledger, stored?.styleId === "ad_template" ? undefined : stored);
+      const built = await planPostImage(supabase, client, slotPost, {
+        ledger,
+        stored,
+        loadRefs: async () => (refsByClient[client.id] ??= await loadAdReferences(supabase, client.id)),
+        maxRefBytes: MAX_REF_BYTES_PER_SLOT,
+        canTakeAdSlot: () => editLines.length < MAX_EDIT_LINES, // otherwise the next run picks it up
+      });
+      if (built.deferred) continue;
       if (built.concept) ledger.unshift({ styleId: built.styleId, concept: built.concept });
       if (built.concept && (built.concept !== meta.image_concept || built.styleId !== meta.image_style_id)) {
         const newMeta = { ...meta, image_concept: built.concept, image_style_id: built.styleId };
@@ -263,13 +257,13 @@ serve(async (req) => {
         await supabase.from("content_calendar").update({ metadata: newMeta }).eq("id", slot.id);
       }
 
-      if (useAd && adRefs.length) {
+      if (built.refs.length) {
         editLines.push(JSON.stringify({
           custom_id: slot.id,
           method: "POST",
           url: "/v1/images/edits",
           // Ad creatives use the 4:5 feed canvas on Instagram and Facebook.
-          body: buildGptImageEditBody(built.prompt, "instagram", adRefs),
+          body: buildGptImageEditBody(built.prompt, built.canvas, built.refs),
         }));
         editIds.push(slot.id);
       } else {
@@ -278,7 +272,7 @@ serve(async (req) => {
           method: "POST",
           url: "/v1/images/generations",
           // With no reference to attach the ad brief is a plain generation, still on the ad canvas.
-          body: buildGptImageRequestBody(built.prompt, useAd ? "instagram" : slot.platform),
+          body: buildGptImageRequestBody(built.prompt, built.canvas),
         }));
         genIds.push(slot.id);
       }

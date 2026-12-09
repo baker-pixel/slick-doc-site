@@ -1,11 +1,10 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { IMAGE_ELIGIBLE_PLATFORMS, shouldGenerateImage } from "../_shared/social/image/socialImagePrompt.ts";
-import { buildCreativeImage, loadRecentImageLedger, type RecentImage } from "../_shared/social/image/creativeImagePrompt.ts";
-import { editGptImage, generateGptImage, persistGeneratedImage } from "../_shared/ai/gptImage.ts";
-import { adModeOn, buildAdImage, loadAdReferences } from "../_shared/social/image/adCreative.ts";
+import { loadRecentImageLedger, type RecentImage } from "../_shared/social/image/creativeImagePrompt.ts";
+import { persistGeneratedImage } from "../_shared/ai/gptImage.ts";
+import { generatePlannedImage, planPostImage, type PostImagePlan } from "../_shared/social/image/postImage.ts";
 import { checkPipelineAuth } from "../_shared/core/auth.ts";
-import { withBrandDesign } from "../_shared/social/image/brandDesign.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -55,23 +54,8 @@ function isFallbackEligible(slot: { metadata: unknown; scheduled_for: string | n
   return false; // still within the batch's window -- leave it alone
 }
 
-async function generateAndPersistImage(supabase: any, openaiKey: string, prompt: string, contentCalendarId: string, platform: string, refs: any[] = [], fallbackPrompt?: string, adCanvas = false): Promise<string> {
-  // Ad template: facebook posts use the 4:5 feed canvas too, and reference pictures (logo, product screens) go in when there are any.
-  const canvas = adCanvas || refs.length ? "instagram" : platform;
-  let base64: string;
-  if (refs.length) {
-    try {
-      base64 = await editGptImage(openaiKey, prompt, canvas, refs);
-    } catch (e) {
-      // One bad reference (corrupt, unsupported, moderated) must not strand the post three times in a row:
-      // retry once as a plain generation with the same ad brief minus the references.
-      console.warn(`[ad] edit with references failed (${e instanceof Error ? e.message : e}); retrying without them`);
-      if (!fallbackPrompt) throw e;
-      base64 = await generateGptImage(openaiKey, fallbackPrompt, canvas);
-    }
-  } else {
-    base64 = await generateGptImage(openaiKey, prompt, canvas);
-  }
+async function generateAndPersistImage(supabase: any, openaiKey: string, plan: PostImagePlan, contentCalendarId: string, promptOverride?: string): Promise<string> {
+  const base64 = await generatePlannedImage(openaiKey, plan, promptOverride);
   const fileName = `social/sync/${contentCalendarId}_${Date.now()}.png`;
   return persistGeneratedImage(supabase, base64, fileName);
 }
@@ -116,16 +100,10 @@ serve(async (req) => {
       const { data: c } = await supabase.from("client_accounts").select("id, business_name, industry, context_profile").eq("id", post.client_account_id).single();
       if (!c) return json({ error: "client not found" }, 404);
       const p = { content: post.content || "", title: post.title, platform: post.platform };
-      const designed = await withBrandDesign(supabase, c, p);
-      const ad = adModeOn(designed.context_profile as any) && ["instagram", "facebook"].includes(post.platform);
-      const refs = ad ? await loadAdReferences(supabase, c.id) : [];
       const ledger = await loadRecentImageLedger(supabase, c.id, post.id);
-      const adBuilt = ad ? await buildAdImage(designed, p, refs, ledger) : null;
-      const built = adBuilt && !adBuilt.usedFallback ? adBuilt : await buildCreativeImage(designed, p, ledger);
-      const useRefs = adBuilt && !adBuilt.usedFallback ? refs : [];
-      const useAdPreview = !!adBuilt && !adBuilt.usedFallback;
-      const url = await generateAndPersistImage(supabase, openaiKey, built.prompt, `preview/${post.id}`, post.platform, useRefs, useAdPreview ? adBuilt!.fallbackPrompt : undefined, useAdPreview);
-      return json({ preview: true, url, headline: (designed.context_profile as any)?.brand_design?.headline ?? null, style: built.styleId, concept: built.concept, references: useRefs.map((r: any) => r.name), prompt: built.prompt });
+      const built = await planPostImage(supabase, c, p, { ledger });
+      const url = await generateAndPersistImage(supabase, openaiKey, built, `preview/${post.id}`);
+      return json({ preview: true, url, headline: built.headline, style: built.styleId, concept: built.concept, references: built.refs.map((r: any) => r.name), prompt: built.prompt });
     }
 
     // Only content actually sitting in a client's approval queue -- same
@@ -222,12 +200,8 @@ serve(async (req) => {
         const ledger = (ledgerByClient[slot.client_account_id] ??= await loadRecentImageLedger(supabase, slot.client_account_id, slot.id));
         const recent: RecentImage[] = [...(imageFeedback && stored ? [stored] : []), ...ledger];
         const slotPost = { content: slot.content || "", title: slot.title, platform: slot.platform };
-        const designed = await withBrandDesign(supabase, client, slotPost);
-        const adSlot = adModeOn(designed.context_profile as any) && ["instagram", "facebook"].includes(slot.platform);
-        const adRefs = adSlot ? await loadAdReferences(supabase, client.id) : [];
-        const adBuilt = adSlot ? await buildAdImage(designed, slotPost, adRefs, recent, imageFeedback ? undefined : (stored?.styleId === "ad_template" ? stored.concept : undefined)) : null;
-        const useAd = !!adBuilt && !adBuilt.usedFallback;
-        const built = useAd ? adBuilt! : await buildCreativeImage(designed, slotPost, recent, imageFeedback || stored?.styleId === "ad_template" ? undefined : stored);
+        const built = await planPostImage(supabase, client, slotPost, { ledger: recent, stored, regenerate: !!imageFeedback });
+        const useAd = built.isAd;
         // Save the concept before the paid image call so a failure doesn't lose it.
         if (built.concept && built.concept !== meta.image_concept) {
           meta = { ...meta, image_concept: built.concept, image_style_id: built.styleId };
@@ -244,7 +218,7 @@ serve(async (req) => {
           countedBeforeCall = true;
           await supabase.from("content_calendar").update({ metadata: meta }).eq("id", slot.id);
         }
-        const imageUrl = await generateAndPersistImage(supabase, openaiKey, prompt, slot.id, slot.platform, useAd ? adRefs : [], useAd ? (built as any).fallbackPrompt : undefined, useAd);
+        const imageUrl = await generateAndPersistImage(supabase, openaiKey, built, slot.id, prompt);
 
         const { image_feedback: _used, image_attempts: _a, ...keptMeta } = meta;
         await supabase
