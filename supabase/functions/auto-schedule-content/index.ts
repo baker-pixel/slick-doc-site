@@ -5,7 +5,7 @@ import { tierPolicy } from "../_shared/billing/tierPolicy.ts";
 import { filterEngagedClients } from "../_shared/client/engagedClients.ts";
 import { hasBusinessContext } from "../_shared/client/businessContext.ts";
 import { isBudgetCapped, trimToBudget, windowBudget } from "../_shared/social/socialBudget.ts";
-import { allocateCounts, earliestNewSlot, remainingSlots, windowQuota } from "../_shared/social/channelPlan.ts";
+import { allocateCounts, earliestNewSlot, planDrift, remainingSlots, windowQuota } from "../_shared/social/channelPlan.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -299,6 +299,25 @@ serve(async (req) => {
 
       const channelWeights = planWeightsByClient.get(client.id);
       if (channelWeights && Object.keys(channelWeights).length > 0) {
+        // A channel on the plan that this cycle's split never counted gets no
+        // posts until the next cycle. That is by design for client edits, but
+        // nobody should find out from the client, so raise it for an admin.
+        const drift = planDrift({
+          weights: channelWeights,
+          connected: connectedByClient.get(client.id) ?? new Set(),
+          snapshotCounts: cycleByClient.get(client.id)?.channel_plan?.counts,
+        });
+        if (drift.length > 0) {
+          const cyc = cycleByClient.get(client.id)!;
+          await supabase.from("automation_alerts").insert({
+            alert_type: "channel_plan_drift",
+            severity: "warning",
+            title: `${client.business_name}: ${drift.join(", ")} on the plan but not scheduled this cycle`,
+            message: `${client.business_name}'s channel plan includes ${drift.join(", ")}, but the current cycle's split (snapshotted before it was added) gives it no posts, so none will be created before the cycle ends ${new Date(cyc.period_end).toISOString().slice(0, 10)}. They start with the next cycle.`,
+            source: "auto-schedule-content",
+            metadata: { client_id: client.id, channels: drift, cycle_id: cyc.id, timestamp: new Date().toISOString() },
+          }).select().maybeSingle(); // best effort
+        }
         const planned = await planRowsForClient(
           supabase, client, tier, channelWeights, cycleByClient.get(client.id),
           connectedByClient.get(client.id) ?? new Set(), todayStart,
