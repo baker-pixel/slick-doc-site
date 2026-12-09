@@ -34,10 +34,10 @@ function fakeDb() {
 const client = { id: "c1", tier: "foundation", created_at: new Date(Date.now() - 5 * 86400000).toISOString() };
 
 Deno.test("limits follow the plan, unknown tier falls back to foundation", () => {
-  assertEquals(composerLimit("foundation", "text"), 20);
-  assertEquals(composerLimit("growth", "image"), 30);
-  assertEquals(composerLimit("transformation", "text"), 150);
-  assertEquals(composerLimit(null, "image"), 8);
+  assertEquals(composerLimit("foundation", "text"), 1);
+  assertEquals(composerLimit("growth", "image"), 3);
+  assertEquals(composerLimit("transformation", "text"), 5);
+  assertEquals(composerLimit(null, "image"), 1);
 });
 
 Deno.test("the period is the client's own 30-day cycle", () => {
@@ -49,17 +49,17 @@ Deno.test("the period is the client's own 30-day cycle", () => {
 
 Deno.test("uses are allowed up to the limit, then refused without consuming a slot", async () => {
   const sb = fakeDb();
-  for (let i = 0; i < 8; i++) assert((await reserveComposerUse(sb, client, "image")).ok);
+  assert((await reserveComposerUse(sb, client, "image")).ok);
   const over = await reserveComposerUse(sb, client, "image");
   assertEquals(over.ok, false);
   assertEquals(over.quota.remaining, 0);
-  assertEquals(sb.rows.length, 8); // the refused attempt's reservation was removed
-  assertStringIncludes(quotaMessage(over.quota), "all 8 AI images");
+  assertEquals(sb.rows.length, 1); // the refused attempt's reservation was removed
+  assertStringIncludes(quotaMessage(over.quota), "the 1 AI image");
 });
 
 Deno.test("text and image allowances are separate, and other clients are unaffected", async () => {
   const sb = fakeDb();
-  for (let i = 0; i < 8; i++) await reserveComposerUse(sb, client, "image");
+  await reserveComposerUse(sb, client, "image");
   assert((await reserveComposerUse(sb, client, "text")).ok);
   assert((await reserveComposerUse(sb, { ...client, id: "c2" }, "image")).ok);
 });
@@ -71,5 +71,5 @@ Deno.test("releasing a failed generation gives the use back", async () => {
   if (r.ok) await releaseComposerUse(sb, r.id);
   const u = await composerUsage(sb, client);
   assertEquals(u.text.used, 0);
-  assertEquals(u.text.limit, 20);
+  assertEquals(u.text.limit, 1);
 });

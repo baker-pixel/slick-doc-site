@@ -6,9 +6,11 @@ import { checkClientOrAdminAuth } from "../_shared/core/auth.ts";
 import { buildComposerPrompt, pickComposerPlatform, splitHashtags } from "../_shared/social/composerPrompt.ts";
 import { getClientBrandKit, brandKitToPromptBlock } from "../_shared/client/brandKit.ts";
 import { usableClaimsByClient, claimsToPrompt } from "../_shared/client/claims.ts";
-import { buildCreativeImage } from "../_shared/social/image/creativeImagePrompt.ts";
+import { buildCreativeImage, loadRecentImageLedger } from "../_shared/social/image/creativeImagePrompt.ts";
+import { adModeOn, buildAdImage, loadAdReferences } from "../_shared/social/image/adCreative.ts";
+import { withBrandDesign } from "../_shared/social/image/brandDesign.ts";
 import { composerUsage, reserveComposerUse, releaseComposerUse, quotaMessage } from "../_shared/billing/composerQuota.ts";
-import { generateGptImage, persistGeneratedImage } from "../_shared/ai/gptImage.ts";
+import { editGptImage, generateGptImage, persistGeneratedImage } from "../_shared/ai/gptImage.ts";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -63,8 +65,8 @@ serve(async (req) => {
     }
 
     if (action === "image") {
-      const imageUrl = await generateComposerImage(sb, client, platform, String(topic ?? ""), String(existingContent ?? ""));
-      return json({ imageUrl, usage: await composerUsage(sb, client) });
+      const img = await generateComposerImage(sb, client, platform, String(topic ?? ""), String(existingContent ?? ""));
+      return json({ ...img, usage: await composerUsage(sb, client) });
     }
 
     if (!topic || !String(topic).trim()) throw new Error("topic is required");
@@ -149,18 +151,42 @@ serve(async (req) => {
   }
 });
 
-// Returns the stored image URL; throws a user-safe Error when it cannot.
+// Builds the image exactly the way the scheduled pipeline does (sync-fill-missing-images):
+// brand design (palette, headline), ad template with the logo and product screens as
+// references on Instagram/Facebook, and the client's recent-image history for variety.
+// Returns the stored URL plus the concept and style, which the composer saves on the post so
+// later images know what this one looked like. Throws a user-safe Error when it cannot.
 // deno-lint-ignore no-explicit-any
-async function generateComposerImage(sb: any, client: any, platform: string, topic: string, content: string): Promise<string> {
+async function generateComposerImage(sb: any, client: any, platform: string, topic: string, content: string) {
   const openaiKey = Deno.env.get("OPENAI_API_KEY");
   if (!openaiKey) throw new Error("Image generation is not available right now.");
   if (!content.trim()) throw new Error("Write or generate the post first, so the image can match it.");
 
-  // Concept, style, brand colours and the client's "never show" list come from the same
-  // builder the scheduled posts use; if its concept step fails it falls back to a plain prompt.
-  const built = await buildCreativeImage(client, { content: content.slice(0, 2000), title: topic.slice(0, 200), platform });
-  const finalPrompt = `${built.prompt.trim()} Clean negative space. No logos or watermarks.`;
+  const post = { content: content.slice(0, 2000), title: topic.replace(/\s+/g, " ").trim().slice(0, 80), platform };
+  const designed = await withBrandDesign(sb, client, post);
+  const ad = adModeOn(designed.context_profile) && ["instagram", "facebook"].includes(platform);
+  const refs = ad ? await loadAdReferences(sb, client.id) : [];
+  const ledger = await loadRecentImageLedger(sb, client.id);
+  const adBuilt = ad ? await buildAdImage(designed, post, refs, ledger) : null;
+  const useAd = !!adBuilt && !adBuilt.usedFallback;
+  const built = useAd ? adBuilt! : await buildCreativeImage(designed, post, ledger);
+  const useRefs = useAd ? refs : [];
 
-  const base64 = await generateGptImage(openaiKey, finalPrompt, platform);
-  return await persistGeneratedImage(sb, base64, `social/${platform}/${crypto.randomUUID()}_${Date.now()}.png`);
+  // Ad template uses the 4:5 feed canvas; reference pictures go in when there are any.
+  const canvas = useAd || useRefs.length ? "instagram" : platform;
+  let base64: string;
+  if (useRefs.length) {
+    try {
+      base64 = await editGptImage(openaiKey, built.prompt, canvas, useRefs);
+    } catch (e) {
+      // One bad reference must not fail the whole request: retry as a plain generation of the same ad brief.
+      console.warn(`[composer ad] edit with references failed (${e instanceof Error ? e.message : e}); retrying without them`);
+      if (!adBuilt?.fallbackPrompt) throw e;
+      base64 = await generateGptImage(openaiKey, adBuilt.fallbackPrompt, canvas);
+    }
+  } else {
+    base64 = await generateGptImage(openaiKey, built.prompt, canvas);
+  }
+  const imageUrl = await persistGeneratedImage(sb, base64, `social/composer/${client.id}/${crypto.randomUUID()}_${Date.now()}.png`);
+  return { imageUrl, imageConcept: built.concept, imageStyleId: built.styleId };
 }

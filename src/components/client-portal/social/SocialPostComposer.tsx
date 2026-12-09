@@ -53,6 +53,8 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
   const [scheduledAt, setScheduledAt] = useState("");
   const [withImage, setWithImage] = useState(true);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  // What the image looked like, saved on the post so later images (scheduled or composer) vary from it.
+  const [imageLook, setImageLook] = useState<{ concept: string | null; styleId: string | null } | null>(null);
   const [imageLoading, setImageLoading] = useState(false);
   const [usage, setUsage] = useState<ComposerUsage | null>(null);
 
@@ -90,6 +92,7 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
         throw new Error(msg ? friendlyEdgeMessage(msg) : "Could not generate the image. Please try again.");
       }
       setImageUrl(data?.imageUrl || null);
+      setImageLook(data?.imageUrl ? { concept: data.imageConcept ?? null, styleId: data.imageStyleId ?? null } : null);
       if (data?.usage) setUsage(data.usage);
     } catch (err) {
       void refreshUsage();
@@ -131,6 +134,7 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
       setGeneratedContent(text);
       setHashtags(data?.hashtags || []);
       setImageUrl(null);
+      setImageLook(null);
       toast({ title: "Content generated!", description: "Review and edit the post before saving." });
       if (data?.usage) setUsage(data.usage);
       if (withImage && text && (data?.usage?.image?.remaining ?? 1) > 0) void generateImage(text);
@@ -175,6 +179,7 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
           tone,
           hashtags,
           ...(imageUrl ? { image_url: imageUrl } : {}),
+          ...(imageUrl && imageLook?.concept ? { image_concept: imageLook.concept, image_style_id: imageLook.styleId } : {}),
         },
       }));
 
@@ -360,7 +365,7 @@ export function SocialPostComposer({ clientAccountId }: SocialPostComposerProps)
               ) : imageUrl ? (
                 <div className="relative">
                   <img src={imageUrl} alt="AI-generated image for this post" className="w-full rounded-lg border object-contain max-h-72 bg-background" />
-                  <Button size="icon" variant="secondary" className="absolute right-2 top-2 h-7 w-7" onClick={() => setImageUrl(null)} aria-label="Remove image">
+                  <Button size="icon" variant="secondary" className="absolute right-2 top-2 h-7 w-7" onClick={() => { setImageUrl(null); setImageLook(null); }} aria-label="Remove image">
                     <X className="h-3.5 w-3.5" />
                   </Button>
                 </div>
