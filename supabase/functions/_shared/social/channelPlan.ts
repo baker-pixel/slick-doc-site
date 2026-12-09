@@ -297,3 +297,21 @@ export function validateChannelPlan(
   }
   return { ok: true, weights };
 }
+
+/**
+ * Channels the live plan wants and the client has connected, but the cycle's
+ * snapshot gives no posts: the scheduler will never create them this cycle.
+ * Empty when there is no snapshot yet (the first run will take the plan as is).
+ */
+export function planDrift(opts: {
+  weights: Record<string, number>;
+  connected: Set<string>;
+  snapshotCounts: Record<string, number> | null | undefined;
+}): string[] {
+  const counts = opts.snapshotCounts;
+  if (!counts) return [];
+  return Object.entries(opts.weights)
+    .filter(([platform, w]) => w > 0 && opts.connected.has(platform) && !(counts[platform] > 0))
+    .map(([platform]) => platform)
+    .sort();
+}
