@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { logActivity } from "../_shared/core/activityLog.ts";
-import { sendViaClientEmail } from "../_shared/client/clientEmailSend.ts";
+import { sendViaClientEmail, getClientSmtpSender, isResonantSender } from "../_shared/client/clientEmailSend.ts";
 import { checkPipelineAuth } from "../_shared/core/auth.ts";
 import { decideProspectGate, repairPreferencesLinks } from "../_shared/outreach/outreachEmail.ts";
 import { tierPolicy } from "../_shared/billing/tierPolicy.ts";
@@ -610,7 +610,8 @@ const handler = async (req: Request): Promise<Response> => {
         // Add tracking pixel, wrap links, and add unsubscribe footer
         const outreachClient = emailClientId ? clientById.get(emailClientId) : undefined;
         let trackedHtml = repairPreferencesLinks(email.html_content, email.recipient_email);
-        trackedHtml = addTrackingPixel(trackedHtml, trackingId, supabaseUrl);
+        const skipPixel = emailClientId ? isResonantSender(await getClientSmtpSender(supabase, emailClientId)) : false;
+        if (!skipPixel) trackedHtml = addTrackingPixel(trackedHtml, trackingId, supabaseUrl);
         trackedHtml = wrapLinksWithTracking(trackedHtml, trackingId, supabaseUrl);
         trackedHtml = emailClientId
           ? addOutreachFooter(trackedHtml, email.recipient_email, supabaseUrl, outreachClient?.business_name ?? "our team", outreachClient?.website_url)
