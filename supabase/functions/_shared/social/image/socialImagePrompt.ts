@@ -25,17 +25,23 @@ const TONE_MOOD: Record<string, string> = {
   expert: "precise, focused, authoritative",
 };
 
-// gpt-image-1 canvas per platform. The prompt itself stays silent about
+// gpt-image-2 canvas per platform. The prompt itself stays silent about
 // aspect ratio -- the canvas decides it, and a ratio instruction that
 // contradicts the canvas (the old hardcoded-square bug) just confuses the
-// model.
+// model. gpt-image-2 takes any WIDTHxHEIGHT with both sides divisible by 16 and
+// a ratio within 3:1, so each platform gets the ratio its feed shows uncropped.
+// KEEP IN SYNC with PLATFORM_META.imageRatio in
+// src/components/client-portal/approvals/SocialPostPreview.tsx, so the preview a
+// client approves is cropped the way the post really is.
 const PLATFORM_SIZE: Record<string, string> = {
   // 4:5 portrait: the tallest ratio the Instagram feed shows uncropped, so it takes
-  // the most screen. 1024x1280 is accepted by gpt-image-2.
+  // the most screen. Facebook's mobile feed shows 4:5 too, and one canvas serves both.
   instagram: "1024x1280",
-  facebook: "1536x1024",
-  linkedin: "1536x1024",
-  twitter: "1536x1024",
+  facebook: "1024x1280",
+  // ~1.91:1, LinkedIn's standard shared-image ratio (1200x627 snapped to /16).
+  linkedin: "1536x800",
+  // 16:9, X's timeline image ratio.
+  twitter: "1536x864",
 };
 
 export function imageSizeForPlatform(platform: string): string {

@@ -21,10 +21,12 @@ export function extractSocialCopy(raw: string | null): { text: string; hashtags:
   };
 }
 
+// imageRatio must match the generated canvas for the platform: see PLATFORM_SIZE in
+// supabase/functions/_shared/social/image/socialImagePrompt.ts.
 const PLATFORM_META: Record<PreviewPlatform, { label: string; Icon: React.ComponentType<{ className?: string }>; limit?: number; imageRatio: string; collapseAt: number }> = {
-  facebook: { label: "Facebook", Icon: Facebook, imageRatio: "aspect-[1.91/1]", collapseAt: 480 },
-  instagram: { label: "Instagram", Icon: Instagram, imageRatio: "aspect-square", collapseAt: 125 },
-  linkedin: { label: "LinkedIn", Icon: Linkedin, imageRatio: "aspect-[1.91/1]", collapseAt: 210 },
+  facebook: { label: "Facebook", Icon: Facebook, imageRatio: "aspect-[4/5]", collapseAt: 480 },
+  instagram: { label: "Instagram", Icon: Instagram, imageRatio: "aspect-[4/5]", collapseAt: 125 },
+  linkedin: { label: "LinkedIn", Icon: Linkedin, imageRatio: "aspect-[1536/800]", collapseAt: 210 },
   twitter: { label: "X", Icon: Twitter, limit: 280, imageRatio: "aspect-[16/9]", collapseAt: 10_000 },
   other: { label: "Post", Icon: Globe, imageRatio: "aspect-[1.91/1]", collapseAt: 10_000 },
 };
