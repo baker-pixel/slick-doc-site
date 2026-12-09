@@ -20,6 +20,7 @@ import { playbook } from "../_shared/playbooks/index.ts";
 import { replaceEmDashes } from "../_shared/copy/aiTells.ts";
 import { collectRecentOpenings, copyViolations, ctaTypeFor, stripTrailingEllipsis, NARRATIVE_PILLAR, openingCollision, openingOf, pickFormat, POST_FORMATS, shouldMentionSeason, varietyBlock, type CtaType, type PostFormat } from "../_shared/social/postVariety.ts";
 import { planPostAngle, type PostBrief } from "../_shared/social/postAngle.ts";
+import { gatherPerformance, learningLines, planAngles, planHistory, summariseLearnings, takeAngle, traitPerformance, type PlannedAngle } from "../_shared/social/anglePlan.ts";
 import { NO_FABRICATION_GUARDRAIL } from "../_shared/ai/ai.ts";
 import { getClientBrandKit, brandKitToPromptBlock, type BrandKit } from "../_shared/client/brandKit.ts";
 import { checkFrontLoaded, frontLoadedRequirements, frontLoadedRetryNote, isFrontLoadedPlatform, stripInDepthLabel } from "../_shared/seo/frontLoaded.ts";
@@ -259,6 +260,10 @@ serve(async (req) => {
     // cycle review is live for the client right now: the brief follows that setting at caption time, not only when
     // it was built, so switching the review off stops it at once.
     const briefByCycle: Record<string, SocialBrief | null> = {};
+    // Angle plan: each client's social slots in this run get their angles decided TOGETHER (so they differ by
+    // construction), steered by that client's own past results and rejections. A client's pool is built once,
+    // on its first social slot; slots the plan could not cover fall back to the per-post editor below.
+    const anglePoolByClient: Record<string, PlannedAngle[]> = {};
     const reviewLiveByClient: Record<string, boolean> = {};
 
     for (const slot of slots) {
@@ -319,8 +324,30 @@ serve(async (req) => {
           const want = ((postsBefore ?? 0) % 2) ? "scenario" : "before_after";
           format = POST_FORMATS.find((f) => f.id === want) ?? format;
         }
-        // Editor step: one fresh, specific angle chosen BEFORE writing.
-        const brief: PostBrief | null = isSocialPost
+        // Plan step: decide every social slot's angle for this client at once, learning from the past.
+        if (isSocialPost && !(slot.client_account_id in anglePoolByClient)) {
+          const mine = slots.filter((s: any) => s.client_account_id === slot.client_account_id && s.content_type === "social_post");
+          const learnings = learningLines(summariseLearnings(traitPerformance(await gatherPerformance(supabase, slot.client_account_id))));
+          anglePoolByClient[slot.client_account_id] = await planAngles({
+            clientId: client.id,
+            businessName: client.business_name,
+            industry: client.industry,
+            audience: client.context_profile?.target_audience || "local customers",
+            facts: buildClientContext(client),
+            services: client.context_profile?.services,
+            pillars: pillarList,
+            slotPlatforms: mine.map((s: any) => s.platform),
+            history: planHistory(recentRowsByClient[slot.client_account_id] ?? []),
+            learnings,
+            rejections: recentFeedback.map((f) => f.reason),
+          });
+          console.log(`Angle plan for ${client.business_name}: ${anglePoolByClient[slot.client_account_id].length}/${mine.length} angles${learnings ? " (with learnings)" : ""}`);
+        }
+        const planned = isSocialPost ? takeAngle(anglePoolByClient[slot.client_account_id] ?? [], pillar) : null;
+        // Editor step: the planned angle, or (plan missing or short) one fresh, specific angle chosen before writing.
+        const brief: PostBrief | null = planned
+          ? { angle: planned.angle, hook: planned.hook }
+          : isSocialPost
           ? await planPostAngle({
               clientId: client.id,
               businessName: client.business_name,
@@ -537,6 +564,10 @@ serve(async (req) => {
               ...(topic ? { topic } : {}),
               ...(pillar ? { pillar } : {}),
               ...(format ? { format: format.id } : {}),
+              // Kept so later results can be grouped by them (anglePlan.traitPerformance): what worked, per service and stage.
+              ...(planned?.service ? { service: planned.service } : {}),
+              ...(planned?.stage ? { stage: planned.stage } : {}),
+              ...(planned ? { planned_angle: planned.angle } : {}),
             },
           })
           .eq("id", slot.id);
