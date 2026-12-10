@@ -12,7 +12,9 @@
 // checks (scope: "site") deduct once from their category instead of per page.
 // v4: freshness (stale_content, missing_date), authorship (missing_author) on blog/article pages,
 // and INP (perf_inp, field data only). Content scores on sites with blogs can move; compare within a version.
-export const RUBRIC_VERSION = "seo-rubric.v4";
+// v5: heading order (heading_skip), title/H1 agreement (title_h1_mismatch) and business schema with no
+// phone or address (weak_local_schema). New warnings deduct like any other, so on-page scores can drop a little.
+export const RUBRIC_VERSION = "seo-rubric.v5";
 
 export type SeoCategory = "technical" | "on_page" | "performance" | "content" | "off_page";
 export type Severity = "critical" | "warning" | "good";
@@ -50,6 +52,9 @@ export const CHECKS: Record<string, CheckDef> = {
   missing_llms_txt:     { id: "missing_llms_txt", category: "technical", title: "No llms.txt file", severity: "warning", impact: 2, effort: 1, wp_applyable: true, fixType: "wp_llms_txt" },
   missing_viewport:     { id: "missing_viewport", category: "technical", title: "Missing mobile viewport tag", severity: "critical", impact: 4, effort: 1, wp_applyable: false },
   missing_open_graph:   { id: "missing_open_graph", category: "technical", title: "Missing Open Graph tags", severity: "warning", impact: 2, effort: 2, wp_applyable: false },
+  heading_skip:         { id: "heading_skip", category: "on_page", title: "Headings skip a level", severity: "warning", impact: 1, effort: 2, wp_applyable: false },
+  title_h1_mismatch:    { id: "title_h1_mismatch", category: "on_page", title: "Title and main heading are about different things", severity: "warning", impact: 2, effort: 1, wp_applyable: false },
+  weak_local_schema:    { id: "weak_local_schema", category: "technical", title: "Business schema has no phone or address", severity: "warning", impact: 2, effort: 1, wp_applyable: false },
   thin_content:         { id: "thin_content", category: "content", title: "Thin content", severity: "warning", impact: 3, effort: 4, wp_applyable: false },
   perf_poor:            { id: "perf_poor", category: "performance", title: "Poor page performance", severity: "critical", impact: 5, effort: 4, wp_applyable: false },
   perf_lcp:             { id: "perf_lcp", category: "performance", title: "Slow largest contentful paint (LCP)", severity: "critical", impact: 4, effort: 4, wp_applyable: false },

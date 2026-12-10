@@ -57,6 +57,10 @@ export interface PageSignals {
   internal_link_urls?: string[];
   /** First H1's text, decoded. */
   h1_text?: string;
+  /** Times a heading jumps down more than one level (H2 straight to H4) in the page's own content, ignoring nav, header, footer and sidebars. */
+  heading_skips?: number;
+  /** True when a business/organization JSON-LD block carries a telephone, address or contactPoint. */
+  entity_schema_has_contact?: boolean;
   /** Page body text without nav/header/footer/forms (prefers <main>/<article>) -- what the page is actually about. */
   content_sample?: string;
   /** Freshness and authorship (articleSignals.ts). Undefined on rows crawled before these existed, so checks skip them. */
@@ -281,6 +285,40 @@ function jsonLdTypes(html: string): Set<string> {
   return types;
 }
 
+// Business/organization JSON-LD with no way to reach the business (phone, address, contact point) gives
+// Google and AI tools little to confirm who and where the business is.
+function entitySchemaHasContact(html: string): boolean {
+  for (const m of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const parsed = JSON.parse(m[1].trim());
+      const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.["@graph"]) ? parsed["@graph"] : [parsed];
+      for (const item of items) {
+        if (!item || typeof item !== "object") continue;
+        const o = item as Record<string, unknown>;
+        const t = (Array.isArray(o["@type"]) ? o["@type"] : [o["@type"]]).filter((x): x is string => typeof x === "string").join(" ").toLowerCase();
+        if (!/localbusiness|organization|professionalservice/.test(t)) continue;
+        if (o.telephone || o.address || o.contactPoint) return true;
+      }
+    } catch { /* malformed block: skip */ }
+  }
+  return false;
+}
+
+// Counts heading level jumps of more than one step in the page's own content. Nav, header, footer and
+// sidebar regions are dropped first: themes often put a small heading in a widget, which is not the author's outline.
+function headingSkips(html: string): number {
+  const body = html
+    .replace(/<(script|style|nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ");
+  let prev = 0, skips = 0;
+  for (const m of body.matchAll(/<h([1-6])[\s>]/gi)) {
+    const level = Number(m[1]);
+    if (prev > 0 && level > prev + 1) skips++;
+    prev = level;
+  }
+  return skips;
+}
+
 const NAMED_ENTITIES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "\u2013", mdash: "\u2014",
   hellip: "\u2026", rsquo: "\u2019", lsquo: "\u2018", rdquo: "\u201d", ldquo: "\u201c", copy: "\u00a9", reg: "\u00ae", trade: "\u2122",
@@ -456,6 +494,8 @@ export function parseOnPage(html: string, url: string) {
     ...crawl,
     ...article,
     h1_text,
+    heading_skips: headingSkips(html),
+    entity_schema_has_contact: entitySchemaHasContact(html),
     content_sample: contentSample(html),
     title, meta_description, h1_count, word_count,
     image_count: imgs.length, images_missing_alt,

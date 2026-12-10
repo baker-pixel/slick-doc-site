@@ -3,6 +3,7 @@
 // measurement a client sees. Pure functions over PageSignals: no network, no LLM.
 import { CHECKS, type CheckDef, type SeoCategory, type Severity } from "./seoRubric.ts";
 import { normalizeForCompare, type PageSignals } from "./seoSignals.ts";
+import { similarity } from "./seoCopy.ts";
 
 export interface Finding {
   id: string;
@@ -37,6 +38,8 @@ export function mk(check: CheckDef, page: string, plain: string, technical: stri
 const IMPORTANT_TYPES = new Set(["home", "service", "product", "about", "contact", "location", "pricing", "faq"]);
 
 const STALE_AFTER_DAYS = 365;
+
+const contentWords = (t: string) => t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 2).length;
 
 export function runChecks(s: PageSignals, now = Date.now()): Array<Omit<Finding, "id" | "status">> {
   const out: Array<Omit<Finding, "id" | "status">> = [];
@@ -102,6 +105,11 @@ export function runChecks(s: PageSignals, now = Date.now()): Array<Omit<Finding,
   if ((s.mixed_content_count ?? 0) > 0) out.push(mk(CHECKS.mixed_content, p, `${s.mixed_content_count} file(s) on this secure page load over insecure http. Browsers may block them or show a warning.`, `${s.mixed_content_count} http:// subresource(s) on an https page.`, { count: s.mixed_content_count }));
 
   if (!s.has_viewport) out.push(mk(CHECKS.missing_viewport, p, "No mobile viewport tag — the page may not display well on phones.", "No viewport meta tag.", { has_viewport: false }));
+  // Business schema that names the business but gives no phone, address or contact point. Not wp_applyable:
+  // the real details come from the client, and a service-area business may rightly hide its address.
+  if (s.has_entity_schema && s.entity_schema_has_contact === false) out.push(mk(CHECKS.weak_local_schema, p,
+    "Your business markup doesn't include a phone number or address, so Google and AI tools can't confirm how to reach you.",
+    "Organization/LocalBusiness JSON-LD found with no telephone, address or contactPoint.", { has_contact: false }));
   if (!s.has_open_graph) out.push(mk(CHECKS.missing_open_graph, p, "No Open Graph tags, so shared links look plain on social media.", "No og: tags.", { has_open_graph: false }));
 
   // <body>-dependent checks -- an unrendered SPA shell parsing as "no H1" or
@@ -113,6 +121,14 @@ export function runChecks(s: PageSignals, now = Date.now()): Array<Omit<Finding,
   if (!s.looks_like_empty_spa) {
     if (s.h1_count === 0) out.push(mk(CHECKS.missing_h1, p, "This page has no main heading (H1).", "No <h1> found.", { h1_count: 0 }));
     else if (s.h1_count > 1) out.push(mk(CHECKS.multiple_h1, p, "This page has several main headings; there should be one.", `${s.h1_count} <h1> elements.`, { h1_count: s.h1_count }));
+
+    if ((s.heading_skips ?? 0) > 0) out.push(mk(CHECKS.heading_skip, p, "Some headings on this page jump levels (for example a main heading straight to a small one), which makes the page harder for Google and screen readers to follow.", `${s.heading_skips} heading level skip(s) in the page content.`, { heading_skips: s.heading_skips }));
+
+    // No shared word at all between title and H1: the page sends two different messages. Needs two real
+    // words on each side, so a short brand-only title or "Home" heading is never flagged on this alone.
+    if (s.title && s.h1_text && similarity(s.title, s.h1_text) === 0 && contentWords(s.title) >= 2 && contentWords(s.h1_text) >= 2) {
+      out.push(mk(CHECKS.title_h1_mismatch, p, "The page title and the main heading on the page talk about different things, which can confuse searchers and lead Google to rewrite your title.", "Title and H1 share no content words.", { title: s.title, h1: s.h1_text }));
+    }
 
     if (s.images_missing_alt > 0) out.push(mk(CHECKS.images_missing_alt, p, `${s.images_missing_alt} image(s) have no alt text, so search engines can't read them.`, `${s.images_missing_alt}/${s.image_count} images missing alt.`, { images_missing_alt: s.images_missing_alt, image_count: s.image_count }, { type: "wp_image_alt", payload: {}, expected_baseline: null }));
 

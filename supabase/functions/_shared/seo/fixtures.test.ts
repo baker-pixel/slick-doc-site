@@ -28,6 +28,7 @@ const CASES: Case[] = [
   { name: "a bare page is flagged on the basics", file: "bare-page", via: "render", has: ["missing_title", "missing_meta_desc", "missing_h1", "missing_viewport", "images_missing_alt"] },
   { name: "a 404 reports only the error, nothing about its content", file: "bare-page", via: "render", over: { status_code: 404, probe_status: 404 }, exactly: ["page_error"] },
   { name: "an unreachable page reports needs-JS only, and does not invent on-page findings", file: "bare-page", via: "render", over: { reachable: false }, exactly: ["render_required"] },
+  { name: "business schema with no phone or address, a skipped heading level and a title unrelated to the H1 are each flagged (nav headings ignored)", file: "weak-local-skips", via: "render", has: ["weak_local_schema", "heading_skip", "title_h1_mismatch"] },
   { name: "performance not measured is informational, not a failure", file: "healthy-local-business", via: "render", over: { performance: null }, lacks: ["perf_poor", "perf_lcp", "perf_cls", "perf_inp"] },
 ];
 
