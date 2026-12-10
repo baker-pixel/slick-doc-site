@@ -147,6 +147,9 @@ verify_jwt = true
 [functions.save-channel-plan]
 verify_jwt = true
 
+[functions.client-update-post]
+verify_jwt = true
+
 [functions.handle-approval]
 verify_jwt = false
 

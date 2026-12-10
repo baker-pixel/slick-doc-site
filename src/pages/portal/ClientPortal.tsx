@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { User, Session } from "@supabase/supabase-js";
@@ -130,6 +130,9 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
   // "Edit brand voice & facts" buttons (Brand Assets, Social, Approvals) land on
   // Settings with the Company Context card open. Any ordinary navigation clears it.
   const [focusCompanyContext, setFocusCompanyContext] = useState(false);
+  // Calendar -> Approvals deep link: which approved post to open on arrival.
+  const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
+  const clearFocusApproval = useCallback(() => setFocusApprovalId(null), []);
 
   const handleTabChange = (tab: PortalTab) => {
     if (tab === "social") setSocialInitialTab(isOnboardingComplete ? "composer" : "accounts");
@@ -474,7 +477,13 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
       case "prospects":
         return <ClientProspectsTab clientAccountId={portalUser.client_account_id} />;
       case "calendar":
-        return <ClientCalendarTab clientAccountId={portalUser.client_account_id} clientTier={clientAccount?.tier} />;
+        return (
+          <ClientCalendarTab
+            clientAccountId={portalUser.client_account_id}
+            clientTier={clientAccount?.tier}
+            onManagePost={(approvalId) => { setFocusApprovalId(approvalId); handleTabChange("approvals"); }}
+          />
+        );
       case "analytics":
         return <ClientAnalyticsTab clientAccountId={portalUser.client_account_id} businessName={clientAccount?.business_name} onOpenTab={handleTabChange} />;
       case "seo":
@@ -494,7 +503,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
           />
         );
       case "approvals":
-        return <ClientContentApprovalTab clientAccountId={portalUser.client_account_id} onTabChange={(tab) => handleTabChange(tab as PortalTab)} onOpenBrandVoice={openBrandVoice} />;
+        return <ClientContentApprovalTab clientAccountId={portalUser.client_account_id} onTabChange={(tab) => handleTabChange(tab as PortalTab)} onOpenBrandVoice={openBrandVoice} focusApprovalId={focusApprovalId} onFocusHandled={clearFocusApproval} />;
       default:
         return (
           <ClientActivityTab
