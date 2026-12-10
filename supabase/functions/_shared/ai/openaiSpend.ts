@@ -183,7 +183,6 @@ export const AGENT_INFO: Record<string, { label: string; area: Area; what: strin
   "discovery-focus": { label: "Choosing who to search for", area: "prospecting", what: "Picks a fresh angle for each prospect search." },
   "generate-lead-insights": { label: "Lead insights", area: "prospecting", what: "Summarises a lead for the team." },
   "fill-scheduled-content": { label: "Writing social captions", area: "social", what: "Writes the caption for each scheduled post." },
-  "content-claims-check": { label: "Fact-checking posts", area: "social", what: "Checks posts don't claim things we can't back up." },
   "content-qa": { label: "Quality-checking posts", area: "social", what: "Scores each post for tone and quality." },
   "creative-image-concept": { label: "Planning post images", area: "social", what: "Writes the brief for each post's image." },
   "extract-post-topic": { label: "Tracking post topics", area: "social", what: "Records what each post is about so topics don't repeat." },

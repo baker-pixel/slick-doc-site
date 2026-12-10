@@ -8,7 +8,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/core/http.ts";
 import { callAI, MODELS } from "../_shared/ai/ai.ts";
 import { feedbackToPromptBlock, type ContentFeedbackItem, approvedContentToPromptBlock, type ApprovedContentItem } from "../_shared/social/contentFeedback.ts";
-import { critiqueContent, qaNeedsAttention, findUnsupportedClaims } from "../_shared/social/contentQa.ts";
+import { critiqueContent, qaNeedsAttention } from "../_shared/social/contentQa.ts";
 import { getSocialPillarDetails } from "../_shared/social/socialStrategy.ts";
 import { filterEngagedClients } from "../_shared/client/engagedClients.ts";
 import { toDbContentType } from "../_shared/social/contentTypeMap.ts";
@@ -438,36 +438,10 @@ serve(async (req) => {
           generatedContent = stripTrailingEllipsis(generatedContent);
         }
 
-        // Social posts skip both checks below: the client reviews them in their
+        // Social posts skip the QA check below: the client reviews them in their
         // Approvals tab, so an AI/admin gate in front of that is wasted time and
-        // tokens. Blogs and other platforms keep the gates.
+        // tokens. Blogs and other platforms keep it.
         const isSocial = AUTO_FORWARD_PLATFORMS.has(slot.platform);
-
-        // Claims check: a draft that states product capabilities the client's
-        // facts don't support gets one rewrite with those claims called out;
-        // if it still fails, it goes to admin review instead of the client's
-        // approval queue so an invented feature never reaches them unflagged.
-        const factsText = factsForClaimsCheck(client);
-        let unsupportedClaims: string[] | null = isSocial
-          ? null
-          : await findUnsupportedClaims(generatedContent, factsText, client.id);
-        if (unsupportedClaims && unsupportedClaims.length > 0) {
-          const retryFeedback: ContentFeedbackItem[] = [
-            {
-              content_type: slot.content_type,
-              title: "Previous draft",
-              reason: `Remove these unsupported claims and describe nothing the facts don't state: ${unsupportedClaims.join("; ")}`,
-            },
-            ...recentFeedback,
-          ];
-          const retry = await generateContent(supabase, slot, client, recentTopics, retryFeedback, recentApproved, GROQ_API_KEY, pillar, rot);
-          const retryClaims = await findUnsupportedClaims(retry, factsText, client.id);
-          if (isUsableCaption(retry) && retryClaims !== null && retryClaims.length < unsupportedClaims.length) {
-            generatedContent = retry;
-            unsupportedClaims = retryClaims;
-          }
-        }
-        const claimsFlagged = !!unsupportedClaims && unsupportedClaims.length > 0;
 
         // Caption gate: never draft or forward an empty post. Throwing leaves
         // the slot as a placeholder so the next run retries it.
@@ -476,7 +450,7 @@ serve(async (req) => {
         }
 
         // Self-QA: cheap second-model critique, best-effort. A QA failure
-        // (null) never blocks the draft -- it just means no auto-forward.
+        // (null) never blocks the draft. Skipped for social (see isSocial).
         const qa = isSocial
           ? null
           : await critiqueContent(
@@ -486,11 +460,8 @@ serve(async (req) => {
               client.id,
             );
         const flagged = qaNeedsAttention(qa);
-        // Social platforms always go straight to the client's approval queue --
-        // admin review is not in this loop. QA still runs and is attached as
-        // metadata so a flagged post is visible to the client/admin, it just
-        // doesn't reroute it into the admin-only pending_admin_review queue.
-        const autoForward = AUTO_FORWARD_PLATFORMS.has(slot.platform) && !claimsFlagged;
+        // Social platforms go straight to the client's approval queue.
+        const autoForward = AUTO_FORWARD_PLATFORMS.has(slot.platform);
 
         // Ledger entry: what this post is about, so later drafts (this run,
         // next week, next cycle) steer away from it. Best-effort.
@@ -517,7 +488,6 @@ serve(async (req) => {
               ...(pillar ? { pillar } : {}),
               ...(format ? { format: format.id } : {}),
               ...(qa ? { qa } : {}),
-              ...(claimsFlagged ? { unsupported_claims: unsupportedClaims } : {}),
               ...(autoForward ? { auto_forwarded: true } : {}),
             },
           })
@@ -644,9 +614,7 @@ serve(async (req) => {
               client_account_id: slot.client_account_id,
               activity_type: "content_draft_ready",
               title: `Draft ready for admin review: ${slot.title}`,
-              description: claimsFlagged
-                ? `${slot.content_type} for ${slot.platform} makes claims our facts don't support, held back from the client: ${unsupportedClaims!.join("; ")}.`
-                : flagged
+              description: flagged
                 ? `${slot.content_type} generated for ${slot.platform} — QA flagged it (score ${qa?.score}/10): ${qa?.issues.join("; ") || "brand tone mismatch"}.`
                 : `${slot.content_type} generated for ${slot.platform} — needs admin review before going to client.`,
               icon: "file-text",
@@ -849,20 +817,6 @@ async function generateContent(
   }
 
   return content;
-}
-
-// Everything we can honestly say about the business -- deliberately excludes
-// the unverified differentiators / whats_working fields.
-function factsForClaimsCheck(client: ClientInfo): string {
-  const cp = (client.context_profile ?? {}) as Record<string, unknown>;
-  const list = (k: string) => (Array.isArray(cp[k]) ? (cp[k] as string[]).join("; ") : "");
-  return [
-    `Business: ${client.business_name} (${client.industry || "unknown industry"})`,
-    cp.business_summary ? `Summary: ${cp.business_summary}` : "",
-    list("services") ? `Services: ${list("services")}` : "",
-    list("verified_facts") ? `Verified facts: ${list("verified_facts")}` : "",
-    cp.location ? `Location: ${cp.location}` : "",
-  ].filter(Boolean).join("\n");
 }
 
 function buildClientContext(client: ClientInfo): string {
