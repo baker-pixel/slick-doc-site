@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Globe, Loader2, RefreshCw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { HEALTH_LABEL, needsAttention, siteHealth, type SiteHealth } from "@/lib/siteHealth";
 
@@ -33,7 +32,8 @@ const TONE: Record<SiteHealth, string> = {
 const ago = (iso: string | null) => (iso ? formatDistanceToNow(new Date(iso), { addSuffix: true }) : "never");
 
 /** Every connected WordPress site: which connection it uses, whether it is checking in, and what is stuck. */
-export function WordPressSitesPanel() {
+/** `refreshTick` is bumped by the admin top bar's Refresh button, so there is a single Refresh for the page. */
+export function WordPressSitesPanel({ refreshTick = 0 }: { refreshTick?: number }) {
   const [sites, setSites] = useState<SiteRow[] | null>(null);
   const [work, setWork] = useState<Record<string, { waiting: number; problems: number }>>({});
   const [loading, setLoading] = useState(false);
@@ -63,24 +63,17 @@ export function WordPressSitesPanel() {
     load();
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, refreshTick]);
 
   const rows = (sites ?? []).map((s) => ({ s, health: siteHealth(s) }));
   const attention = rows.filter((r) => needsAttention(r.health)).length;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-2xl font-bold flex items-center gap-2"><Globe className="h-6 w-6" /> WordPress sites</h2>
-          <p className="text-sm text-muted-foreground">
-            Sites on the new plugin check in about every 5 minutes. Older plugin versions can't report their health.
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={load} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} /> Refresh
-        </Button>
-      </div>
+      {/* The page title and Refresh live in the admin top bar. */}
+      <p className="text-sm text-muted-foreground">
+        Sites on the new plugin check in about every 5 minutes. Older plugin versions can't report their health.
+      </p>
 
       {sites === null ? (
         <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>

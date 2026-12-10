@@ -413,6 +413,9 @@ const AdminInner = () => {
     }
   };
 
+  // Bumped by the top-bar Refresh so panels that load their own data (e.g. WordPress sites) reload too.
+  const [refreshTick, setRefreshTick] = useState(0);
+
   const fetchData = async (adminPassword: string) => {
     setIsLoading(true);
     try {
@@ -1374,7 +1377,7 @@ const AdminInner = () => {
       case "alerts":
         return <AutomationAlertsPanel />;
       case "wordpress-sites":
-        return <WordPressSitesPanel />;
+        return <WordPressSitesPanel refreshTick={refreshTick} />;
       case "ai-spend":
         return <AiSpendPanel adminPassword={storedPassword} />;
       case "quick-actions":
@@ -1558,7 +1561,7 @@ const AdminInner = () => {
               <HelpCircle className="w-4 h-4" />
               <span className="hidden sm:inline">Tutorial</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={() => fetchData(storedPassword)} disabled={isLoading}>
+            <Button variant="outline" size="sm" onClick={() => { setRefreshTick((t) => t + 1); fetchData(storedPassword); }} disabled={isLoading}>
               <RefreshCw className={cn("w-4 h-4 mr-2", isLoading && "animate-spin")} />
               Refresh
             </Button>
