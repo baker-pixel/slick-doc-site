@@ -20,8 +20,9 @@ interface Props {
 }
 
 /**
- * Client SEO page. Reads top to bottom as: how am I doing, what should I do
- * next, one-click fixes, AI search, then the plugin plumbing.
+ * Client SEO page. Reads top to bottom as: connection, how am I doing, what should I do
+ * next, one-click fixes, AI search, then the plugin activity. The WordPress
+ * connection sits at the very top because it gates the one-click fixes.
  */
 export function ClientSeoTab({ clientAccountId }: Props) {
   const { audit, loading: loadingAudit, reload: reloadAudit } = useSeoAudit(clientAccountId);
@@ -55,12 +56,27 @@ export function ClientSeoTab({ clientAccountId }: Props) {
           </Button>
         </div>
 
-        <ScoreOverview audit={audit} loading={loadingAudit} hasWebsiteUrl={ctx.hasWebsiteUrl} />
-
-        {/* Not connected yet: connecting is the next step that unlocks one-click fixes. */}
+        {/* WordPress connection first: it decides whether fixes can be applied in one click. */}
         {site !== undefined && !siteActive && (
           <ConnectSitePanel clientId={clientAccountId} mode="client" onSiteConnected={() => wp.reload()} />
         )}
+        {siteActive && site && (
+          <section className="space-y-4">
+            {/* Older plugins keep working but can't report visitors; ask the owner to update. */}
+            {(site.status === "connected" || site.status === "unreachable") && pluginNeedsUpdate(site.plugin_version) && (
+              <PluginUpdateNotice currentVersion={site.plugin_version} />
+            )}
+            <WpConnectionCard
+              site={site}
+              scanning={wp.scanning}
+              disconnecting={wp.disconnecting}
+              onScan={wp.scan}
+              onDisconnect={wp.disconnect}
+            />
+          </section>
+        )}
+
+        <ScoreOverview audit={audit} loading={loadingAudit} hasWebsiteUrl={ctx.hasWebsiteUrl} />
 
         {canFix && (
           <SiteImprovements
@@ -84,26 +100,11 @@ export function ClientSeoTab({ clientAccountId }: Props) {
           readiness={ctx.aiReadiness}
         />
 
-        {siteActive && site && (
+        {site?.status === "connected" && (
           <section className="space-y-4">
-            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Your WordPress connection</h3>
-            {/* Older plugins keep working but can't report visitors; ask the owner to update. */}
-            {(site.status === "connected" || site.status === "unreachable") && pluginNeedsUpdate(site.plugin_version) && (
-              <PluginUpdateNotice currentVersion={site.plugin_version} />
-            )}
-            <WpConnectionCard
-              site={site}
-              scanning={wp.scanning}
-              disconnecting={wp.disconnecting}
-              onScan={wp.scan}
-              onDisconnect={wp.disconnect}
-            />
-            {site.status === "connected" && (
-              <>
-                <WpChangeHistory siteId={site.id} />
-                <SeoScoreCard siteId={site.id} />
-              </>
-            )}
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">WordPress activity</h3>
+            <WpChangeHistory siteId={site.id} />
+            <SeoScoreCard siteId={site.id} />
           </section>
         )}
       </div>
