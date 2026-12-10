@@ -87,9 +87,6 @@ verify_jwt = false
 [functions.run-automation]
 verify_jwt = false
 
-[functions.parse-sop]
-verify_jwt = false
-
 [functions.send-report-to-client]
 verify_jwt = false
 

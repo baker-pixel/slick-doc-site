@@ -21,7 +21,6 @@ import {
   Star, 
   Megaphone,
   Rocket,
-  Link2,
   ListChecks,
   Trophy,
   BookOpen,
@@ -365,25 +364,6 @@ const features: FeatureInfo[] = [
     status: "active"
   },
   {
-    id: "integrations",
-    name: "Integrations",
-    icon: Link2,
-    category: "automation",
-    description: "Configure and manage third-party integrations like Google Analytics, Search Console, and more.",
-    capabilities: [
-      "API key management",
-      "Integration settings",
-      "Connection testing",
-      "Per-client configuration"
-    ],
-    useCases: [
-      "Connect client accounts",
-      "Pull external data",
-      "Enable advanced features"
-    ],
-    status: "active"
-  },
-  {
     id: "seo-dashboard",
     name: "SEO Dashboard",
     icon: BarChart3,
@@ -535,25 +515,6 @@ const features: FeatureInfo[] = [
       "QA content before publishing",
       "Collect client feedback",
       "Ensure quality standards"
-    ],
-    status: "active"
-  },
-  {
-    id: "sops",
-    name: "SOP Management",
-    icon: FileCheck,
-    category: "client-management",
-    description: "Create and manage Standard Operating Procedures for consistent service delivery.",
-    capabilities: [
-      "SOP creation and editing",
-      "Version control",
-      "Team access",
-      "AI parsing"
-    ],
-    useCases: [
-      "Document processes",
-      "Train team members",
-      "Ensure consistency"
     ],
     status: "active"
   },

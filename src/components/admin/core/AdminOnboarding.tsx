@@ -114,10 +114,9 @@ const onboardingSteps: OnboardingStep[] = [
     icon: <Settings className="w-8 h-8 text-gray-500" />,
     details: [
       "Client Management: Manage client accounts and tiers",
-      "SOP Documents: Store standard operating procedures",
       "Automation Jobs: Monitor automated tasks and alerts"
     ],
-    tip: "Document your processes in SOPs to maintain consistency as you scale.",
+    tip: "Keep client tiers and automation jobs tidy as you scale.",
     targetSection: "clients"
   }
 ];
