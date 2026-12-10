@@ -29,7 +29,7 @@ const tourSteps: TourStep[] = [
     id: "activity",
     tab: "activity",
     title: "Start Here — Your Onboarding",
-    description: "This is where you'll complete your 5 onboarding steps: confirm your business details, book your kickoff call, upload brand assets, connect social accounts, and approve your first content. Each step unlocks the next.",
+    description: "This is where you'll complete your onboarding steps: confirm your business details, check your brand assets, connect your social accounts, and approve your first content. Each step unlocks the next.",
     icon: Activity,
   },
   {
