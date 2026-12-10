@@ -76,12 +76,12 @@ export function ScoreOverview({ audit, loading, hasWebsiteUrl }: Props) {
                 {resolved > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2.5 py-1">
                     <TrendingUp className="h-3 w-3" />
-                    {resolved} issue{resolved !== 1 ? "s" : ""} fixed since last check
+                    {resolved} issue{resolved !== 1 ? "s" : ""} no longer found since last check
                   </span>
                 )}
                 {regressed > 0 && (
                   <span className="rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 px-2.5 py-1">
-                    {regressed} previously fixed issue{regressed !== 1 ? "s" : ""} came back — we're on it
+                    {regressed} previously fixed issue{regressed !== 1 ? "s" : ""} came back
                   </span>
                 )}
               </div>

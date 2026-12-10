@@ -12,10 +12,12 @@ interface Props {
   working: string[];
   /** True once an audit exists, so an empty list means "nothing to fix", not "not loaded". */
   hasAudit: boolean;
+  /** Only true when the WordPress plugin is connected; otherwise "we can apply this" would be a promise we can't keep. */
+  canApply: boolean;
 }
 
 /** One prioritised to-do list from the audit, plus what's already going well. */
-export function NextSteps({ steps, working, hasAudit }: Props) {
+export function NextSteps({ steps, working, hasAudit, canApply }: Props) {
   const [showAll, setShowAll] = useState(false);
   if (!hasAudit) return null;
   const shown = showAll ? steps : steps.slice(0, VISIBLE);
@@ -58,9 +60,9 @@ export function NextSteps({ steps, working, hasAudit }: Props) {
                       {f.effort <= 2 && (
                         <Badge variant="secondary" className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-transparent text-[10px]">Quick win</Badge>
                       )}
-                      {f.wp_applyable && (
-                        <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-transparent text-[10px]">We can apply this for you</Badge>
-                      )}
+                      {f.wp_applyable && (canApply
+                        ? <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-transparent text-[10px]">We can apply this for you</Badge>
+                        : <Badge variant="secondary" className="bg-muted text-muted-foreground border-transparent text-[10px]">One-click once WordPress is connected</Badge>)}
                     </div>
                   </div>
                 </li>

@@ -75,7 +75,7 @@ export function ClientSeoTab({ clientAccountId }: Props) {
           />
         )}
 
-        <NextSteps steps={steps} working={working} hasAudit={!!audit && !inconclusive} />
+        <NextSteps steps={steps} working={working} hasAudit={!!audit && !inconclusive} canApply={site?.status === "connected"} />
 
         <AiSearchCard
           loading={ctx.loadingAi}

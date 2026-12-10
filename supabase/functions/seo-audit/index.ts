@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkAdminAuth, isServiceRequest } from "../_shared/core/auth.ts";
 import { callAI } from "../_shared/ai/ai.ts";
 import { playbook } from "../_shared/playbooks/index.ts";
+import { countResolved } from "../_shared/seo/auditDiff.ts";
 import { discoverPages, gatherPageSignals, getPageSpeed, type PageSignals } from "../_shared/seo/seoSignals.ts";
 import { buildAuditInput, type AuditInput } from "../_shared/seo/crawler/auditInput.ts";
 import { loadAuditRows } from "../_shared/seo/crawler/supabaseStore.ts";
@@ -224,7 +225,9 @@ serve(async (req) => {
             "No /llms.txt found (or it was near-empty).",
             { llms_txt_present: false },
             { type: "wp_llms_txt", payload: { value: llmsTxt, post_url: homepage }, expected_baseline: null }),
-          id: await findingId(CHECKS.missing_llms_txt.id, homepage), status: "open",
+          // Identity is the site, not whichever page happened to be crawled first, so the finding is the
+          // same one from audit to audit instead of "resolved" on one page and "new" on another.
+          id: await findingId(CHECKS.missing_llms_txt.id, origin), status: "open",
         });
       }
     } catch (e) {
@@ -376,10 +379,8 @@ serve(async (req) => {
         const was = prevById.get(f.id);
         if (was && (was.status === "applied" || was.status === "verified")) f.status = "regressed";
       }
-      // Previously-open findings now gone = resolved.
-      for (const pf of prevFindings) {
-        if (!nowIds.has(pf.id) && pf.status !== "dismissed") resolvedCount++;
-      }
+      // Previously-open findings now gone, on pages we actually re-checked = resolved (see auditDiff.ts).
+      resolvedCount = countResolved(prevFindings, nowIds, signals);
     }
 
     // action plan: indexing blockers, then high impact, quick wins, long term (see actionPlan.ts)
@@ -416,7 +417,7 @@ serve(async (req) => {
       type: "seo_audit",
       title: `SEO audit completed — score ${overall_score}/100`,
       description: `${signals.length} pages analyzed, ${findings.length} findings.` +
-        (resolvedCount > 0 ? ` ${resolvedCount} resolved since last audit.` : "") +
+        (resolvedCount > 0 ? ` ${resolvedCount} no longer found since last audit.` : "") +
         (results.diff.regressed > 0 ? ` ${results.diff.regressed} regressed.` : ""),
       icon: "search",
       metadata: { audit_id: row.id, score: overall_score, findings: findings.length, resolved: resolvedCount, regressed: results.diff.regressed, project_id: projectId },
