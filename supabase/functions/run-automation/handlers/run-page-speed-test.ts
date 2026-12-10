@@ -4,35 +4,15 @@ import { createDeliverable, formatDate } from "../shared.ts";
 export async function runPageSpeedTest(supabase: any, client: ClientData) {
   const websiteUrl = client.website_url || "";
 
-  if (!websiteUrl) {
-    const reportDate = formatDate();
-    await createDeliverable(
-      supabase,
-      client.id,
-      `Page Speed Test - ${reportDate}`,
-      `# Page Speed Test
+  if (!websiteUrl) return { skipped: "no_website_url", tested: false };
 
-## Status: Unable to Complete
-
-*Generated on ${reportDate} for ${client.business_name}*
-
-## Issue
-
-No website URL is configured for this client. Please add the client's website URL in their profile to run speed tests.
-
-## Action Required
-
-1. Update client profile with website URL
-2. Re-run this automation
-
-*This task requires manual configuration.*`,
-      "report"
-    );
-    return { tested: false, reason: "No website URL configured", deliverableCreated: true };
-  }
+  // Unauthenticated PageSpeed calls share a tiny anonymous quota and have returned 429 on every
+  // run since August, so a key is required (the SEO audit uses the same one).
+  const apiKey = Deno.env.get("PAGESPEED_API_KEY");
+  if (!apiKey) return { skipped: "no_pagespeed_key", tested: false };
 
   try {
-    const apiUrl = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(websiteUrl)}&strategy=mobile`;
+    const apiUrl = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(websiteUrl)}&strategy=mobile&key=${apiKey}`;
     const response = await fetch(apiUrl);
 
     if (!response.ok) {

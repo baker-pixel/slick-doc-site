@@ -11,37 +11,9 @@ export async function runKeywordGapAnalysis(supabase: any, client: ClientData) {
   const reportDate = formatDate();
 
   if (!competitors?.length) {
-    await createDeliverable(
-      supabase,
-      client.id,
-      `Keyword Gap Analysis - ${reportDate}`,
-      `# Keyword Gap Analysis
-
-## Status: Unable to Complete
-
-*Generated on ${reportDate} for ${client.business_name}*
-
-## Issue
-
-No competitors are configured for this client. Competitor data is required to perform keyword gap analysis.
-
-## How to Add Competitors
-
-1. Go to the admin panel
-2. Navigate to client settings
-3. Add competitor domains
-
-## Why This Matters
-
-Keyword gap analysis helps identify:
-- Keywords competitors rank for that you don't
-- Content opportunities
-- Market positioning gaps
-
-*Add competitors to enable this analysis.*`,
-      "report"
-    );
-    return { completed: false, reason: "No competitors configured", deliverableCreated: true };
+    // Nothing to analyze: say so on the job and stop. Filing an "Unable to Complete" report
+    // put a non-report in the approval queue (and one was approved to a client).
+    return { skipped: "no_competitors", completed: false };
   }
 
   // Fetch HTML and extract text/keywords from each URL
