@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Loader2, ChevronLeft, ChevronRight, Calendar as CalendarIcon, AlertTriangle, Trash2 } from "lucide-react";
+import { Loader2, ChevronLeft, ChevronRight, Calendar as CalendarIcon, AlertTriangle, Trash2, Pencil } from "lucide-react";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isSameDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { isPlaceholderContent } from "@/lib/contentPlaceholder";
@@ -16,6 +16,8 @@ import { toast } from "@/hooks/use-toast";
 interface ClientCalendarTabProps {
   clientAccountId: string;
   clientTier?: string;
+  /** Open an approved post in Approvals, where it can be edited, rescheduled or posted now. */
+  onManagePost?: (approvalId: string) => void;
 }
 
 interface CalendarItem {
@@ -59,7 +61,7 @@ const STATUS_LABELS: Record<StatusFilter, string> = {
   failed: "Failed",
 };
 
-export function ClientCalendarTab({ clientAccountId, clientTier = "foundation" }: ClientCalendarTabProps) {
+export function ClientCalendarTab({ clientAccountId, clientTier = "foundation", onManagePost }: ClientCalendarTabProps) {
   const queryClient = useQueryClient();
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedItem, setSelectedItem] = useState<CalendarItem | null>(null);
@@ -319,6 +321,13 @@ export function ClientCalendarTab({ clientAccountId, clientTier = "foundation" }
                     <p className="text-sm whitespace-pre-wrap bg-muted/50 rounded-lg p-3">{selectedItem.content}</p>
                   )}
                 </div>
+
+                {onManagePost && selectedItem.status === "scheduled" && selectedItem.content_type === "social_post" && typeof selectedItem.metadata?.content_approval_id === "string" && (
+                  <Button variant="outline" size="sm" className="gap-2" onClick={() => onManagePost(selectedItem.metadata!.content_approval_id as string)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit, reschedule or post now
+                  </Button>
+                )}
 
                 {selectedItem.content_type === "social_post" && selectedItem.status === "draft" && (
                   <Button

@@ -321,7 +321,7 @@ export default function SeoAnalysisPanel({ selectedClientId, selectedClientName 
                 <div className="text-xs text-muted-foreground mt-1">{format(new Date(latest.created_at), "MMM d, yyyy")}</div>
                 {results?.diff && (results.diff.resolved > 0 || results.diff.regressed > 0) && (
                   <div className="text-xs mt-2 flex gap-3">
-                    {results.diff.resolved > 0 && <span className="text-green-600">▲ {results.diff.resolved} resolved</span>}
+                    {results.diff.resolved > 0 && <span className="text-green-600">▲ {results.diff.resolved} no longer found</span>}
                     {results.diff.regressed > 0 && <span className="text-red-600">▼ {results.diff.regressed} regressed</span>}
                   </div>
                 )}

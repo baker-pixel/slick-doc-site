@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { getEdgeErrorMessage, friendlyEdgeMessage, describeError } from "@/lib/edge-error";
 import { completeWorkflowStep } from "@/lib/completeWorkflowStep";
+import { updateClientPost, type PostUpdate } from "@/lib/clientPostUpdate";
 import { hasCaption } from "./approvals/ContentRenderer";
 import { ApprovalCard } from "./approvals/ApprovalCard";
 import { ApprovalReviewDialog, type ReviewItem } from "./approvals/ApprovalReviewDialog";
@@ -50,6 +51,9 @@ interface ClientContentApprovalTabProps {
   onTabChange?: (tab: string) => void;
   /** Open Settings with the Company Context card expanded. Falls back to a plain Settings jump. */
   onOpenBrandVoice?: () => void;
+  /** Open this approval's review dialog on arrival (deep link from the Calendar). */
+  focusApprovalId?: string | null;
+  onFocusHandled?: () => void;
 }
 
 type PlatformFilter = "all" | PreviewPlatform;
@@ -88,7 +92,7 @@ const BUCKETS: { key: ApprovalBucket; label: string; empty: string }[] = [
 
 const REFRESH_MS = 60_000;
 
-export default function ClientContentApprovalTab({ clientAccountId, onTabChange, onOpenBrandVoice }: ClientContentApprovalTabProps) {
+export default function ClientContentApprovalTab({ clientAccountId, onTabChange, onOpenBrandVoice, focusApprovalId, onFocusHandled }: ClientContentApprovalTabProps) {
   const queryClient = useQueryClient();
   const [approvals, setApprovals] = useState<ContentApproval[]>([]);
   const [calendar, setCalendar] = useState<CalendarRow[]>([]);
@@ -225,6 +229,9 @@ export default function ClientContentApprovalTab({ clientAccountId, onTabChange,
         postUrl: meta.platform_post_url ?? null,
         display: approvalDisplay(a, live, formatWhen),
         previewPlatform: normalizePlatform(a.platform ?? cal?.platform ?? null),
+        calendarId: cal?.id ?? null,
+        // Mirrors client-update-post: social platforms, approved, still "scheduled".
+        canModify: a.status === "approved" && cal?.status === "scheduled" && ["facebook", "instagram", "linkedin", "twitter"].includes((cal.platform ?? "").toLowerCase()),
       };
     });
   }, [approvals, calendar]);
@@ -259,6 +266,17 @@ export default function ClientContentApprovalTab({ clientAccountId, onTabChange,
     bucket ?? (byBucket.review.length ? "review" : byBucket.upcoming.length ? "upcoming" : byBucket.attention.length ? "attention" : "live");
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
+
+  // Deep link from the Calendar: open that post once it has loaded.
+  useEffect(() => {
+    if (!focusApprovalId || loading) return;
+    const target = items.find((i) => i.id === focusApprovalId);
+    if (target) {
+      setBucket(target.display.bucket);
+      setSelectedId(target.id);
+    }
+    onFocusHandled?.();
+  }, [focusApprovalId, loading, items, onFocusHandled]);
   const queue = byBucket.review;
   const queueIndex = selected ? queue.findIndex((i) => i.id === selected.id) : -1;
 
@@ -355,6 +373,26 @@ export default function ClientContentApprovalTab({ clientAccountId, onTabChange,
       toast({ title: "Couldn't send feedback", description: describeError(error), variant: "destructive" });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Edit / reschedule / post-now on an approved post. Reports its own outcome
+  // and refetches so the card and dialog show the saved state.
+  const handleUpdatePost = async (calendarId: string, update: PostUpdate): Promise<boolean> => {
+    try {
+      await updateClientPost(calendarId, update);
+      toast({
+        title: update.action === "post_now" ? "Posting now" : update.action === "reschedule" ? "Date updated" : "Changes saved",
+        description: update.action === "post_now" ? "It's being sent to the platform." : undefined,
+      });
+      queryClient.invalidateQueries({ queryKey: ["client-calendar", clientAccountId] });
+      await fetchApprovals();
+      return true;
+    } catch (error) {
+      toast({ title: "Couldn't update the post", description: describeError(error), variant: "destructive" });
+      // The post may have been claimed meanwhile; refresh so the buttons reflect it.
+      fetchApprovals();
+      return false;
     }
   };
 
@@ -541,6 +579,7 @@ export default function ClientContentApprovalTab({ clientAccountId, onTabChange,
         onApprove={handleApprove}
         onRequestChanges={handleRequestChanges}
         onDecline={handleDecline}
+        onUpdatePost={handleUpdatePost}
       />
 
       <AlertDialog open={confirmBulk} onOpenChange={setConfirmBulk}>

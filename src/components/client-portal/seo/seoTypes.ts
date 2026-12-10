@@ -158,12 +158,15 @@ export function workingWell(result: AuditResult | undefined | null): string[] {
   for (const [key, val] of Object.entries(result?.subscores ?? {})) {
     const meta = SCORE_TOOLTIPS[key];
     if (meta && val !== null && val !== undefined && val >= 85) {
-      out.push(`${meta.label} is in good shape (${val}/100)`);
+      // Speed is only tested on a few important pages, so don't say the whole site is fast.
+      out.push(key === "performance"
+        ? `The pages we speed-tested load well (${val}/100)`
+        : `${meta.label} is in good shape (${val}/100)`);
     }
   }
   const resolved = result?.diff?.resolved ?? 0;
   if (resolved > 0) {
-    out.push(`${resolved} issue${resolved !== 1 ? "s" : ""} fixed since your last audit`);
+    out.push(`${resolved} issue${resolved !== 1 ? "s" : ""} no longer found since your last audit`);
   }
   return out;
 }
