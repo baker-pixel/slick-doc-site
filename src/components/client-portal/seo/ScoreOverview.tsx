@@ -54,7 +54,8 @@ export function ScoreOverview({ audit, loading, hasWebsiteUrl }: Props) {
 
   const score = audit.score ?? result?.overall_score ?? null;
   const pages = result?.pages_analyzed?.length ?? 0;
-  const resolved = result?.diff?.resolved ?? 0;
+  // Only audits that name the issues are trusted; see resolved_items in seoTypes.
+  const resolved = result?.diff?.resolved_items?.length ?? 0;
   const regressed = result?.diff?.regressed ?? 0;
 
   return (

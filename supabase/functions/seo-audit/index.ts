@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkAdminAuth, isServiceRequest } from "../_shared/core/auth.ts";
 import { callAI } from "../_shared/ai/ai.ts";
 import { playbook } from "../_shared/playbooks/index.ts";
-import { countResolved } from "../_shared/seo/auditDiff.ts";
+import { resolvedFindings } from "../_shared/seo/auditDiff.ts";
 import { discoverPages, gatherPageSignals, getPageSpeed, type PageSignals } from "../_shared/seo/seoSignals.ts";
 import { buildAuditInput, type AuditInput } from "../_shared/seo/crawler/auditInput.ts";
 import { loadAuditRows } from "../_shared/seo/crawler/supabaseStore.ts";
@@ -369,7 +369,7 @@ serve(async (req) => {
       return await saveInconclusive(`Score would have dropped ${prev.score}→${overall_score} but the crawl looks degraded (${reachableSignals.length}/${targets.length} pages fetched, ${emptySpaCount} unrendered) — not saving an unreliable result.`);
     }
 
-    let resolvedCount = 0;
+    let resolvedItems: ReturnType<typeof resolvedFindings> = [];
     if (prev?.results) {
       const prevFindings: Finding[] = (prev.results as { findings?: Finding[] }).findings ?? [];
       const prevById = new Map(prevFindings.map((f) => [f.id, f]));
@@ -380,7 +380,7 @@ serve(async (req) => {
         if (was && (was.status === "applied" || was.status === "verified")) f.status = "regressed";
       }
       // Previously-open findings now gone, on pages we actually re-checked = resolved (see auditDiff.ts).
-      resolvedCount = countResolved(prevFindings, nowIds, signals);
+      resolvedItems = resolvedFindings(prevFindings, nowIds, new Set(findings.map((f) => f.check_id)), signals);
     }
 
     // action plan: indexing blockers, then high impact, quick wins, long term (see actionPlan.ts)
@@ -393,7 +393,7 @@ serve(async (req) => {
       source: crawl ? "crawl" : "sample",
       crawl: crawl ? { id: crawl.id, pages_read: crawl.pages_crawled, pages_unreadable: crawl.pages_failed, finished_at: crawl.finished_at, mode: crawl.mode, capped: crawl.pages_discovered >= crawl.max_pages, skipped: input?.skipped } : null,
       findings, action_plan,
-      diff: { previous_audit_id: prev?.id ?? null, regressed: findings.filter((f) => f.status === "regressed").length, resolved: resolvedCount },
+      diff: { previous_audit_id: prev?.id ?? null, regressed: findings.filter((f) => f.status === "regressed").length, resolved: resolvedItems.length, resolved_items: resolvedItems.slice(0, 10) },
     };
 
     const { data: row, error: insErr } = await supabase.from("seo_audits").insert({
@@ -417,17 +417,17 @@ serve(async (req) => {
       type: "seo_audit",
       title: `SEO audit completed — score ${overall_score}/100`,
       description: `${signals.length} pages analyzed, ${findings.length} findings.` +
-        (resolvedCount > 0 ? ` ${resolvedCount} no longer found since last audit.` : "") +
+        (resolvedItems.length > 0 ? ` ${resolvedItems.length} no longer found since last audit.` : "") +
         (results.diff.regressed > 0 ? ` ${results.diff.regressed} regressed.` : ""),
       icon: "search",
-      metadata: { audit_id: row.id, score: overall_score, findings: findings.length, resolved: resolvedCount, regressed: results.diff.regressed, project_id: projectId },
+      metadata: { audit_id: row.id, score: overall_score, findings: findings.length, resolved: resolvedItems.length, regressed: results.diff.regressed, project_id: projectId },
     });
 
     // Outcome signal: the SEO score over time (feeds trend + reporting).
     await recordOutcome(supabase, clientId, { source: "seo", metric: "seo_score", value: overall_score, metadata: { audit_id: row.id } });
 
-    console.log(`seo-audit ${client.business_name}: score=${overall_score} pages=${signals.length} findings=${findings.length} regressed=${results.diff.regressed} resolved=${resolvedCount} project=${projectId}`);
-    return json({ status: "complete", audit_id: row.id, project_id: projectId, overall_score, pages: signals.length, findings: findings.length, regressed: results.diff.regressed, resolved: resolvedCount });
+    console.log(`seo-audit ${client.business_name}: score=${overall_score} pages=${signals.length} findings=${findings.length} regressed=${results.diff.regressed} resolved=${resolvedItems.length} project=${projectId}`);
+    return json({ status: "complete", audit_id: row.id, project_id: projectId, overall_score, pages: signals.length, findings: findings.length, regressed: results.diff.regressed, resolved: resolvedItems.length });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     console.error("seo-audit error:", msg);
