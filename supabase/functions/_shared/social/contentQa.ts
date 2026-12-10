@@ -6,6 +6,18 @@ export interface QaVerdict {
   issues: string[];
 }
 
+/** Model output is untrusted: coerce to a well-formed verdict or null. */
+function normalizeVerdict(v: unknown): QaVerdict | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Partial<QaVerdict>;
+  if (typeof r.score !== "number" || !Number.isFinite(r.score)) return null;
+  return {
+    score: r.score,
+    brand_fit: r.brand_fit !== false,
+    issues: Array.isArray(r.issues) ? r.issues.filter((i) => typeof i === "string") : [],
+  };
+}
+
 /**
  * Cheap second-model critique pass before a draft reaches admin review.
  * Best-effort: a QA failure must never block content from reaching the
@@ -18,7 +30,7 @@ export async function critiqueContent(
   clientId?: string,
 ): Promise<QaVerdict | null> {
   try {
-    return await callAIJson<QaVerdict>({
+    const raw = await callAIJson<QaVerdict>({
       source: "content-qa",
       promptId: "content-qa-critique.v1",
       model: MODELS.fast,
@@ -33,6 +45,7 @@ export async function critiqueContent(
       retries: 0,
       silent: true,
     });
+    return normalizeVerdict(raw);
   } catch (e) {
     console.warn("[content-qa] critique failed (non-fatal):", e instanceof Error ? e.message : e);
     return null;
@@ -86,46 +99,9 @@ export async function critiqueContentBatch(
     if (!Array.isArray(result.verdicts) || result.verdicts.length !== items.length) {
       throw new Error(`expected ${items.length} verdicts, got ${result.verdicts?.length ?? 0}`);
     }
-    return result.verdicts;
+    return result.verdicts.map(normalizeVerdict);
   } catch (e) {
     console.warn("[content-qa] batch critique failed (non-fatal):", e instanceof Error ? e.message : e);
     return items.map(() => null);
-  }
-}
-
-/**
- * Fact-check a draft against the facts we actually hold about the business.
- * Returns the concrete claims (product features, technology, integrations,
- * stats, awards, results) the facts do not support. Generic advice, questions
- * and audience-problem framing are fine. Best-effort: null means "couldn't
- * check", which callers must treat as "no verdict", not "clean".
- */
-export async function findUnsupportedClaims(
-  content: string,
-  facts: string,
-  clientId?: string,
-): Promise<string[] | null> {
-  try {
-    const r = await callAIJson<{ unsupported_claims: string[] }>({
-      source: "content-claims-check",
-      promptId: "content-claims-check.v1",
-      model: MODELS.fast,
-      clientId,
-      system:
-        "You are a strict fact-checker for marketing copy. List every concrete claim in the draft about the company's own " +
-        "product, features, technology (AI, automation, real-time anything), dashboards, integrations, statistics, awards, " +
-        "customers, guarantees or results that is NOT supported by the FACTS. Generic advice, questions, and statements about " +
-        "the audience's problems are fine and must not be listed. Return JSON only: { \"unsupported_claims\": string[] } " +
-        "(empty array if every claim is supported). Do not invent problems.",
-      prompt: `FACTS:\n${facts}\n\nDRAFT:\n${content}`,
-      maxTokens: 300,
-      temperature: 0,
-      retries: 0,
-      silent: true,
-    });
-    return Array.isArray(r.unsupported_claims) ? r.unsupported_claims.filter((c) => typeof c === "string" && c.trim()) : [];
-  } catch (e) {
-    console.warn("[claims-check] failed (non-fatal):", e instanceof Error ? e.message : e);
-    return null;
   }
 }
