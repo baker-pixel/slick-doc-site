@@ -56,7 +56,9 @@ export interface AuditResult {
   pages_analyzed?: { url: string; reachable: boolean }[];
   findings?: Finding[];
   action_plan?: string[];
-  diff?: { previous_audit_id: string | null; regressed: number; resolved: number };
+  // resolved_items is absent on audits saved before 2026-12-10: their bare `resolved` count could include
+  // issues that only dropped out of the crawl, so it is not shown.
+  diff?: { previous_audit_id: string | null; regressed: number; resolved: number; resolved_items?: { check_id: string; plain_english: string; page: string | null }[] };
 }
 
 export interface Audit {
@@ -164,9 +166,8 @@ export function workingWell(result: AuditResult | undefined | null): string[] {
         : `${meta.label} is in good shape (${val}/100)`);
     }
   }
-  const resolved = result?.diff?.resolved ?? 0;
-  if (resolved > 0) {
-    out.push(`${resolved} issue${resolved !== 1 ? "s" : ""} no longer found since your last audit`);
+  for (const it of result?.diff?.resolved_items ?? []) {
+    out.push(`No longer found since your last audit: ${it.plain_english.replace(/\.$/, "")}`);
   }
   return out;
 }
