@@ -31,7 +31,6 @@ import { EmailAdminPanel } from "@/components/admin/email/EmailAdminPanel";
 import { GapAnalysisDetailModal } from "@/components/admin/sales/GapAnalysisDetailModal";
 import { LeadsInbox } from "@/components/admin/sales/LeadsInbox";
 import { ClientManagementPanel } from "@/components/admin/clients/ClientManagementPanel";
-import { SOPManagementPanel } from "@/components/admin/workflow/SOPManagementPanel";
 import { AutomationJobsPanel } from "@/components/admin/workflow/AutomationJobsPanel";
 import { AutomationControlCenter } from "@/components/admin/workflow/AutomationControlCenter";
 import { ReportsReviewPanel } from "@/components/admin/content/ReportsReviewPanel";
@@ -52,7 +51,6 @@ import { AdminSettingsPanel } from "@/components/admin/core/AdminSettingsPanel";
 import { ActivityFeedAdminPanel } from "@/components/admin/misc/ActivityFeedAdminPanel";
 import { TaskTemplatesPanel } from "@/components/admin/workflow/TaskTemplatesPanel";
 import { OnboardingAutomationPanel } from "@/components/admin/clients/OnboardingAutomationPanel";
-import { IntegrationConfigPanel } from "@/components/admin/misc/IntegrationConfigPanel";
 import { WorkPanel } from "@/components/admin/content/WorkPanel";
 import { GoogleReviewEngine } from "@/components/admin/content/GoogleReviewEngine";
 import LeadScoringPanel from "@/components/admin/sales/LeadScoringPanel";
@@ -1421,8 +1419,6 @@ const AdminInner = () => {
         return <BrandAssetsAdminPanel clientId={selectedClient?.id} />;
       case "deliverables":
         return <WorkPanel clientId={selectedClient?.id} adminPassword={storedPassword} />;
-      case "sops":
-        return <SOPManagementPanel />;
       case "automation":
         return <AutomationJobsPanel />;
       case "task-templates":
@@ -1431,8 +1427,6 @@ const AdminInner = () => {
         return <SeoAnalysisPanel selectedClientId={selectedClient?.id} selectedClientName={selectedClient?.business_name} />;
       case "onboarding":
         return <OnboardingAutomationPanel adminPassword={storedPassword} />;
-      case "integrations":
-        return <IntegrationConfigPanel />;
       case "approvals":
       case "content-review":
         return <WorkPanel clientId={selectedClient?.id} adminPassword={storedPassword} />;
@@ -1471,10 +1465,8 @@ const AdminInner = () => {
       "social-posts": "Social Media Posts",
       "wordpress-sites": "WordPress Sites",
       automation: "Automation",
-      sops: "SOPs",
       onboarding: "Client Onboarding",
       "review-engine": "Review Engine",
-      integrations: "Integrations",
       "task-templates": "Task Templates",
       "brand-assets": "Brand Assets",
       settings: "Admin Settings",
@@ -1507,8 +1499,8 @@ const AdminInner = () => {
   const globalSections: AdminSection[] = [
     "home", "pipeline", "contacts", "gap-analysis", "pdf-leads", "quick-scans",
     "emails", "templates", "sequences", "campaigns", "alerts", "wordpress-sites", "ai-spend",
-    "sops", "task-templates", "settings", "analytics", "feature-guide",
-    "clients", "integrations",
+    "task-templates", "settings", "analytics", "feature-guide",
+    "clients",
     "quick-actions", "activity-feed",
     "prospect-engine",
     "lead-scoring", "automation",
