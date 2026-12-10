@@ -3,6 +3,7 @@
 // measurement a client sees. Pure functions over PageSignals: no network, no LLM.
 import { CHECKS, type CheckDef, type SeoCategory, type Severity } from "./seoRubric.ts";
 import { normalizeForCompare, type PageSignals } from "./seoSignals.ts";
+import { similarity } from "./seoCopy.ts";
 
 export interface Finding {
   id: string;
@@ -38,6 +39,8 @@ const IMPORTANT_TYPES = new Set(["home", "service", "product", "about", "contact
 
 const STALE_AFTER_DAYS = 365;
 
+const contentWords = (t: string) => t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 2).length;
+
 export function runChecks(s: PageSignals, now = Date.now()): Array<Omit<Finding, "id" | "status">> {
   const out: Array<Omit<Finding, "id" | "status">> = [];
   const p = s.url;
@@ -68,28 +71,35 @@ export function runChecks(s: PageSignals, now = Date.now()): Array<Omit<Finding,
     if (!s.reachable) return out; // nothing else meaningful to check
   }
 
-  // <head> tags (title, meta description, canonical, schema, viewport, OG)
-  // are typically present even when the <body> is client-rendered, so these
-  // stay reliable regardless of looks_like_empty_spa.
-  if (!s.title) out.push(mk(CHECKS.missing_title, p, "This page has no title — the headline Google shows in results.", "No <title> element found.", { title: s.title }, { type: "wp_meta_title", payload: {}, expected_baseline: "" }));
-  else if (s.title.length < 30) out.push(mk(CHECKS.title_too_short, p, "The page title is very short and may not describe the page well.", `Title is ${s.title.length} chars (aim 50–60).`, { title: s.title, len: s.title.length }, { type: "wp_meta_title", payload: {}, expected_baseline: s.title }));
-  else if (s.title.length > 60) out.push(mk(CHECKS.title_too_long, p, "The page title is long and Google may cut it off.", `Title is ${s.title.length} chars (aim under 60).`, { title: s.title, len: s.title.length }, { type: "wp_meta_title", payload: {}, expected_baseline: s.title }));
+  // A single-page app serves ONE static shell for every URL and rewrites title, description and canonical
+  // with JavaScript. When we only got the plain shell (render unavailable or failed), its <head> describes the
+  // shell, not this page: every page would show the homepage's title and canonical. Report render_required
+  // (above) and say nothing about those tags rather than invent identical findings for every page.
+  const headIsShell = s.looks_like_empty_spa && s.fetched_via === "plain";
 
-  if (!s.meta_description) out.push(mk(CHECKS.missing_meta_desc, p, "No meta description — the summary under your Google listing.", "No meta description tag found.", { meta: "" }, { type: "wp_meta_description", payload: {}, expected_baseline: "" }));
-  else if (s.meta_description.length < 120 || s.meta_description.length > 160) out.push(mk(CHECKS.meta_desc_length, p, "The Google summary text is a bit off-length.", `Meta description is ${s.meta_description.length} chars (aim 150–160).`, { len: s.meta_description.length }, { type: "wp_meta_description", payload: {}, expected_baseline: s.meta_description }));
+  // <head> tags that do not depend on JavaScript (viewport, noindex header) stay reliable; the rest are
+  // only trusted when the head was read after rendering or the page is not a shell.
+  if (!headIsShell) {
+    if (!s.title) out.push(mk(CHECKS.missing_title, p, "This page has no title — the headline Google shows in results.", "No <title> element found.", { title: s.title }, { type: "wp_meta_title", payload: {}, expected_baseline: "" }));
+    else if (s.title.length < 30) out.push(mk(CHECKS.title_too_short, p, "The page title is very short and may not describe the page well.", `Title is ${s.title.length} chars (aim 50–60).`, { title: s.title, len: s.title.length }, { type: "wp_meta_title", payload: {}, expected_baseline: s.title }));
+    else if (s.title.length > 60) out.push(mk(CHECKS.title_too_long, p, "The page title is long and Google may cut it off.", `Title is ${s.title.length} chars (aim under 60).`, { title: s.title, len: s.title.length }, { type: "wp_meta_title", payload: {}, expected_baseline: s.title }));
 
-  if (!s.has_canonical) out.push(mk(CHECKS.missing_canonical, p, "No canonical tag, which can cause duplicate-content confusion.", "No rel=canonical link.", { has_canonical: false }, { type: "wp_canonical", payload: { value: s.url }, expected_baseline: null }));
+    if (!s.meta_description) out.push(mk(CHECKS.missing_meta_desc, p, "No meta description — the summary under your Google listing.", "No meta description tag found.", { meta: "" }, { type: "wp_meta_description", payload: {}, expected_baseline: "" }));
+    else if (s.meta_description.length < 120 || s.meta_description.length > 160) out.push(mk(CHECKS.meta_desc_length, p, "The Google summary text is a bit off-length.", `Meta description is ${s.meta_description.length} chars (aim 150–160).`, { len: s.meta_description.length }, { type: "wp_meta_description", payload: {}, expected_baseline: s.meta_description }));
+
+  }
+  if (!headIsShell && !s.has_canonical) out.push(mk(CHECKS.missing_canonical, p, "No canonical tag, which can cause duplicate-content confusion.", "No rel=canonical link.", { has_canonical: false }, { type: "wp_canonical", payload: { value: s.url }, expected_baseline: null }));
   // Checks the actual @type, not just "any JSON-LD present" -- a page with
   // only e.g. BreadcrumbList schema still needs real entity markup.
   // A plain (non-rendered) fetch cannot see JSON-LD that a tag manager injects, and the schema fix is
   // applied to the live site, so "missing" here could mean adding a duplicate. Say nothing rather than guess.
   // A plain fetch cannot see JS-injected schema: either a tag manager is present, or the page is an unrendered shell.
   const schemaUnverifiable = s.fetched_via === "plain" && (s.may_inject_schema_via_js === true || s.looks_like_empty_spa);
-  if (!s.has_entity_schema && !schemaUnverifiable) out.push(mk(CHECKS.missing_schema, p, "Missing structured data that helps Google -- and AI answer engines like ChatGPT and Claude -- understand who you are.", "No Organization/LocalBusiness JSON-LD detected.", { has_entity_schema: false }, { type: "wp_schema_jsonld", payload: {}, expected_baseline: null }));
+  if (!headIsShell && !s.has_entity_schema && !schemaUnverifiable) out.push(mk(CHECKS.missing_schema, p, "Missing structured data that helps Google -- and AI answer engines like ChatGPT and Claude -- understand who you are.", "No Organization/LocalBusiness JSON-LD detected.", { has_entity_schema: false }, { type: "wp_schema_jsonld", payload: {}, expected_baseline: null }));
   if (!s.has_faq_schema && !schemaUnverifiable && s.qa_pairs.length >= 2) out.push(mk(CHECKS.missing_faq_schema, p, "This page already answers real questions in its headings, but that's not marked up as FAQPage schema -- the exact format answer engines like ChatGPT and Perplexity look for to quote you directly.", `${s.qa_pairs.length} question-style heading(s) with answer text found, no FAQPage schema.`, { qa_count: s.qa_pairs.length }, { type: "wp_faq_jsonld", payload: {}, expected_baseline: null }));
   if (s.noindex) out.push(mk(CHECKS.noindex_page, p, "This page tells Google not to list it. It will not appear in search results at all, whatever else is fixed.", `noindex found in ${/noindex/i.test(s.x_robots_tag ?? "") ? "the X-Robots-Tag header" : "a robots meta tag"}.`, { noindex: true, x_robots_tag: s.x_robots_tag ?? "" }));
 
-  if (s.canonical_href) {
+  if (!headIsShell && s.canonical_href) {
     const here = normalizeForCompare(s.final_url ?? s.url);
     const there = normalizeForCompare(s.canonical_href, s.final_url ?? s.url);
     if (here && there && here !== there) out.push(mk(CHECKS.canonical_mismatch, p, "This page names a different page as the \"real\" version, so Google may drop this one from results.", `Canonical points to ${s.canonical_href}.`, { canonical: s.canonical_href, page: s.final_url ?? s.url }));
@@ -102,7 +112,12 @@ export function runChecks(s: PageSignals, now = Date.now()): Array<Omit<Finding,
   if ((s.mixed_content_count ?? 0) > 0) out.push(mk(CHECKS.mixed_content, p, `${s.mixed_content_count} file(s) on this secure page load over insecure http. Browsers may block them or show a warning.`, `${s.mixed_content_count} http:// subresource(s) on an https page.`, { count: s.mixed_content_count }));
 
   if (!s.has_viewport) out.push(mk(CHECKS.missing_viewport, p, "No mobile viewport tag — the page may not display well on phones.", "No viewport meta tag.", { has_viewport: false }));
-  if (!s.has_open_graph) out.push(mk(CHECKS.missing_open_graph, p, "No Open Graph tags, so shared links look plain on social media.", "No og: tags.", { has_open_graph: false }));
+  // Business schema that names the business but gives no phone, address or contact point. Not wp_applyable:
+  // the real details come from the client, and a service-area business may rightly hide its address.
+  if (!headIsShell && s.has_entity_schema && s.entity_schema_has_contact === false) out.push(mk(CHECKS.weak_local_schema, p,
+    "Your business markup doesn't include a phone number or address, so Google and AI tools can't confirm how to reach you.",
+    "Organization/LocalBusiness JSON-LD found with no telephone, address or contactPoint.", { has_contact: false }));
+  if (!headIsShell && !s.has_open_graph) out.push(mk(CHECKS.missing_open_graph, p, "No Open Graph tags, so shared links look plain on social media.", "No og: tags.", { has_open_graph: false }));
 
   // <body>-dependent checks -- an unrendered SPA shell parsing as "no H1" or
   // "thin content" is a false positive from our own fetch limitation (we
@@ -113,6 +128,14 @@ export function runChecks(s: PageSignals, now = Date.now()): Array<Omit<Finding,
   if (!s.looks_like_empty_spa) {
     if (s.h1_count === 0) out.push(mk(CHECKS.missing_h1, p, "This page has no main heading (H1).", "No <h1> found.", { h1_count: 0 }));
     else if (s.h1_count > 1) out.push(mk(CHECKS.multiple_h1, p, "This page has several main headings; there should be one.", `${s.h1_count} <h1> elements.`, { h1_count: s.h1_count }));
+
+    if ((s.heading_skips ?? 0) > 0) out.push(mk(CHECKS.heading_skip, p, "Some headings on this page jump levels (for example a main heading straight to a small one), which makes the page harder for Google and screen readers to follow.", `${s.heading_skips} heading level skip(s) in the page content.`, { heading_skips: s.heading_skips }));
+
+    // No shared word at all between title and H1: the page sends two different messages. Needs two real
+    // words on each side, so a short brand-only title or "Home" heading is never flagged on this alone.
+    if (s.title && s.h1_text && similarity(s.title, s.h1_text) === 0 && contentWords(s.title) >= 2 && contentWords(s.h1_text) >= 2) {
+      out.push(mk(CHECKS.title_h1_mismatch, p, "The page title and the main heading on the page talk about different things, which can confuse searchers and lead Google to rewrite your title.", "Title and H1 share no content words.", { title: s.title, h1: s.h1_text }));
+    }
 
     if (s.images_missing_alt > 0) out.push(mk(CHECKS.images_missing_alt, p, `${s.images_missing_alt} image(s) have no alt text, so search engines can't read them.`, `${s.images_missing_alt}/${s.image_count} images missing alt.`, { images_missing_alt: s.images_missing_alt, image_count: s.image_count }, { type: "wp_image_alt", payload: {}, expected_baseline: null }));
 

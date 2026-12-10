@@ -18,7 +18,7 @@ const base = (over: Partial<PageSignals> = {}): PageSignals => ({
 });
 const ids = (s: PageSignals) => runChecks(s, NOW).map((f) => f.check_id);
 
-Deno.test("rubric is v4", () => assertEquals(RUBRIC_VERSION, "seo-rubric.v4"));
+Deno.test("rubric is v5", () => assertEquals(RUBRIC_VERSION, "seo-rubric.v5"));
 
 Deno.test("a fresh, dated, attributed article raises nothing new", () => {
   assertEquals(ids(base()), []);

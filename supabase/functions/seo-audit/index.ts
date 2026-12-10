@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkAdminAuth, isServiceRequest } from "../_shared/core/auth.ts";
 import { callAI } from "../_shared/ai/ai.ts";
+import { playbook } from "../_shared/playbooks/index.ts";
 import { discoverPages, gatherPageSignals, getPageSpeed, type PageSignals } from "../_shared/seo/seoSignals.ts";
 import { buildAuditInput, type AuditInput } from "../_shared/seo/crawler/auditInput.ts";
 import { loadAuditRows } from "../_shared/seo/crawler/supabaseStore.ts";
@@ -275,12 +276,12 @@ serve(async (req) => {
           source: "seo-audit",
           clientId,
           maxTokens: 200,
-          promptId: "seo-rewrite.v2",
+          promptId: "seo-rewrite.v3",
           // Best-effort copy draft: a failure is non-fatal (the finding just ships
           // without pre-drafted copy), and the Groq gpt-oss empty-completion flake
           // is expected, so it shouldn't page anyone.
           silent: true,
-          system: buildCopySystem(kind, { business: client.business_name, tone: client.tone || "professional" }),
+          system: `${buildCopySystem(kind, { business: client.business_name, tone: client.tone || "professional" })}\n\n${playbook("seo-fix")}`,
           prompt: buildCopyPrompt(kind, {
             business: client.business_name, tone: client.tone || "professional", idealCustomer: icpSummary,
             url: s.url, currentTitle: s.title, currentMeta: s.meta_description,
