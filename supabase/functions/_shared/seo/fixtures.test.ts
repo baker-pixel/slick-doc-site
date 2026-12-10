@@ -29,6 +29,8 @@ const CASES: Case[] = [
   { name: "a 404 reports only the error, nothing about its content", file: "bare-page", via: "render", over: { status_code: 404, probe_status: 404 }, exactly: ["page_error"] },
   { name: "an unreachable page reports needs-JS only, and does not invent on-page findings", file: "bare-page", via: "render", over: { reachable: false }, exactly: ["render_required"] },
   { name: "business schema with no phone or address, a skipped heading level and a title unrelated to the H1 are each flagged (nav headings ignored)", file: "weak-local-skips", via: "render", has: ["weak_local_schema", "heading_skip", "title_h1_mismatch"] },
+  { name: "an unrendered SPA shell reports only that it needs JS: its head is the shell's, so no title, meta, canonical or social-tag findings", file: "empty-spa-shell", via: "plain", exactly: ["render_required"] },
+  { name: "the same shell read after rendering is judged on its head like any page", file: "empty-spa-shell", via: "render", has: ["render_required", "title_too_short", "missing_meta_desc", "missing_canonical"] },
   { name: "performance not measured is informational, not a failure", file: "healthy-local-business", via: "render", over: { performance: null }, lacks: ["perf_poor", "perf_lcp", "perf_cls", "perf_inp"] },
 ];
 

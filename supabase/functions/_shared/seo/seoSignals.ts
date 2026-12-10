@@ -228,7 +228,8 @@ export async function fetchHtml(url: string): Promise<{ html: string; via: "rend
         signal: AbortSignal.timeout(20000),
       });
       if (res.ok) return { html: await res.text(), via: "render", status: 200 };
-    } catch { /* fall through to plain */ }
+      console.warn(`[render] Browserless returned ${res.status} for ${url}; using plain fetch`);
+    } catch (e) { console.warn(`[render] Browserless call failed for ${url}: ${e instanceof Error ? e.message : e}; using plain fetch`); }
   }
   const r = await fetchText(url, 12000);
   return { html: r.body, via: "plain", status: r.status };
