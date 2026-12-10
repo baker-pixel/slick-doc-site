@@ -38,7 +38,7 @@ Shared logic lives in `_shared/`, grouped by the same domains:
 `auto-discover-prospects`, `discover-prospects`, `discover-prospects-web`, `backfill-prospect-context`,
 `prospect-campaign`, `prospect-icp`, `run-prospect-drip`, `send-prospect-report`, `process-email-queue`,
 `queue-sequence-emails`, `detect-inactive-leads`, `resend-webhook`, `track-click`, `track-open`,
-`unsubscribe`, `generate-lead-insights`, `generate-personalized-content`, `generate-email-template`,
+`unsubscribe`, `generate-lead-insights`, `generate-email-template`,
 `generate-review-response`, `send-test-email`,
 `test-client-smtp`
 

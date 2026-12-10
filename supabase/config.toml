@@ -159,9 +159,6 @@ verify_jwt = true
 [functions.client-context-refresh]
 verify_jwt = true
 
-[functions.generate-personalized-content]
-verify_jwt = false
-
 [functions.prepare-connection]
 verify_jwt = false
 
