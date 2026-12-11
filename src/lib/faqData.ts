@@ -8,7 +8,7 @@ export const homeFaqs = [
   {
     question: "What do I actually have to do?",
     answer:
-      "Very little. We handle strategy, execution, optimization and reporting across all six SYSTEM steps. You get a monthly report showing what we did and how it's working, and on the Growth level we brief you on monthly calls.",
+      "Very little. We handle strategy, execution, optimization and reporting across all six SYSTEM steps. You get a monthly report showing what we did and how it's working.",
   },
   {
     question: "How much does it cost?",
