@@ -9,6 +9,31 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+// Soft check: does this origin answer like WordPress? Only a clear "no" counts
+// (a response that isn't WP-shaped). Timeouts / network errors are inconclusive
+// and never block, since hosts and security plugins often hide /wp-json/.
+async function looksLikeNonWordPress(siteUrl: string): Promise<boolean> {
+  try {
+    const res = await fetch(siteUrl.replace(/\/+$/, "") + "/wp-json/", {
+      headers: { Accept: "application/json", "User-Agent": "OrangeDoorConnectCheck/1.0" },
+      signal: AbortSignal.timeout(6000),
+    });
+    const text = (await res.text()).slice(0, 200_000);
+    try {
+      const body = JSON.parse(text);
+      if (body && typeof body === "object") {
+        if ("namespaces" in body || "routes" in body) return false;
+        if (typeof body.code === "string" && body.code.startsWith("rest_")) return false;
+      }
+    } catch { /* not JSON */ }
+    // A blocked REST API (401/403) is inconclusive: many WP hosts do this.
+    if (res.status === 401 || res.status === 403) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -21,7 +46,7 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { client_id, site_url, password } = await req.json();
+    const { client_id, site_url, password, skip_wp_check } = await req.json();
     if (!client_id || !site_url) return json({ error: "client_id and site_url required" }, 400);
 
     // This rewrites which client a WordPress site belongs to and which URL
@@ -33,6 +58,10 @@ serve(async (req) => {
     const normalizedUrl = normalizeSiteUrl(site_url);
     if (!normalizedUrl || !isPublicSiteUrl(normalizedUrl)) {
       return json({ error: "Enter a valid public website address, e.g. https://yoursite.com" }, 400);
+    }
+
+    if (!skip_wp_check && (await looksLikeNonWordPress(normalizedUrl))) {
+      return json({ ok: false, not_wordpress: true, site_url: normalizedUrl });
     }
 
     // connect-site matches the plugin's get_site_url() against this value
