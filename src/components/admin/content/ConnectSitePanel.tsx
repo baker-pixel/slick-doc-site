@@ -39,6 +39,9 @@ export function ConnectSitePanel({ clientId, mode = "admin", onSiteConnected, ad
   const [scanning, setScanning] = useState(false);
   const [wpAdminUrl, setWpAdminUrl] = useState("");
   const [preparing, setPreparing] = useState(false);
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [notWp, setNotWp] = useState<string | null>(null); // site URL that failed the WordPress check
+  const [uploadUrl, setUploadUrl] = useState<string | null>(null);
   const notifiedRef = useRef(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -110,16 +113,51 @@ export function ConnectSitePanel({ clientId, mode = "admin", onSiteConnected, ad
     }
   }
 
-  async function prepare(siteUrl: string): Promise<boolean> {
+  async function prepare(siteUrl: string, skipWpCheck = false): Promise<boolean> {
+    setConnectError(null);
+    setNotWp(null);
     const { data, error } = await supabase.functions.invoke("prepare-connection", {
-      body: { client_id: clientId, site_url: siteUrl, password: adminPassword },
+      body: { client_id: clientId, site_url: siteUrl, password: adminPassword, skip_wp_check: skipWpCheck },
     });
     if (error || data?.error) {
       const msg = await getEdgeErrorMessage(error, data);
-      toast.error(msg ? friendlyEdgeMessage(msg) : "Could not save the site URL");
+      setConnectError(msg ? friendlyEdgeMessage(msg) : "Could not save the site URL");
+      return false;
+    }
+    if (data?.not_wordpress) {
+      setNotWp(siteUrl);
       return false;
     }
     return true;
+  }
+
+  // Shown under the URL box: a hard error, or the soft "doesn't look like WordPress" warning.
+  function renderConnectFeedback(onContinue: () => void) {
+    if (connectError) {
+      return <p role="alert" className="text-xs text-destructive">{connectError}</p>;
+    }
+    if (notWp) {
+      return (
+        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-900">
+          <p>
+            <strong>This doesn't look like a WordPress site.</strong> {notWp} didn't respond like WordPress
+            (sites built on Squarespace, Wix or Shopify can't use the plugin). If you're sure it's WordPress,
+            you can continue anyway.
+          </p>
+          <Button size="sm" variant="outline" onClick={onContinue}>It is WordPress — continue</Button>
+        </div>
+      );
+    }
+    return null;
+  }
+
+  // Normalizes whatever the user typed (or the saved URL) into the root site URL.
+  function resolveSiteUrl(): string | null {
+    let base = (wpAdminUrl || site?.site_url || "").trim().replace(/\/+$/, "");
+    if (!base) return null;
+    if (!/^https?:\/\//i.test(base)) base = "https://" + base;
+    // Strip /wp-admin so it matches get_site_url() on the plugin side
+    return base.replace(/\/wp-admin\/?$/i, "").replace(/\/+$/, "");
   }
 
   async function handleDisconnect() {
@@ -145,35 +183,35 @@ export function ConnectSitePanel({ clientId, mode = "admin", onSiteConnected, ad
     }
   }
 
-  async function handleConnect() {
-    let base = wpAdminUrl.trim().replace(/\/+$/, "");
-    if (!base) {
-      toast.error("Enter your WordPress admin URL first");
+  async function handleConnect(skipWpCheck = false) {
+    const siteUrl = resolveSiteUrl();
+    if (!siteUrl) {
+      setConnectError("Enter your WordPress admin URL first");
       return;
     }
-    if (!/^https?:\/\//i.test(base)) base = "https://" + base;
-
-    // Derive root site URL (strip /wp-admin so it matches get_site_url() on the plugin side)
-    const siteUrl = base.replace(/\/wp-admin\/?$/i, "").replace(/\/+$/, "");
 
     // Register client_id ↔ site_url so connect-site can link them when the plugin activates.
-    // Also patches client_id onto any existing record if the plugin already registered.
     // Stop here on failure: downloading a plugin that can't be matched back to
     // this account just leaves the client waiting forever.
-    if (!(await prepare(siteUrl))) return;
+    setPreparing(true);
+    const ok = await prepare(siteUrl, skipWpCheck);
+    setPreparing(false);
+    if (!ok) return;
     await fetchSite();
 
-    // Auto-download ZIP
+    const url = `${siteUrl}/wp-admin/plugin-install.php?tab=upload`;
+    setUploadUrl(url);
+
+    // Best effort only: these run after awaits, so popup blockers may stop them.
+    // The Download / Open buttons shown below are the reliable path.
     const a = document.createElement("a");
     a.href = PLUGIN_DOWNLOAD_URL;
     a.download = "orange-door.zip";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-
-    // Open WP plugin upload page — no nonce required, just needs admin login
-    window.open(`${base}/plugin-install.php?tab=upload`, "_blank", "noopener,noreferrer");
-    toast.info("ZIP downloading — upload it on the WordPress page that just opened, then activate");
+    window.open(url, "_blank", "noopener,noreferrer");
+    toast.info("Upload the plugin ZIP on the WordPress page, then activate it");
   }
 
   if (loading) {
@@ -186,14 +224,12 @@ export function ConnectSitePanel({ clientId, mode = "admin", onSiteConnected, ad
     );
   }
 
-  async function handleAdminPrepare() {
-    let base = wpAdminUrl.trim().replace(/\/+$/, "");
-    if (!base) { toast.error("Enter the client's WordPress site URL first"); return; }
-    if (!/^https?:\/\//i.test(base)) base = "https://" + base;
-    const siteUrl = base.replace(/\/wp-admin\/?$/i, "").replace(/\/+$/, "");
+  async function handleAdminPrepare(skipWpCheck = false) {
+    const siteUrl = resolveSiteUrl();
+    if (!siteUrl) { setConnectError("Enter the client's WordPress site URL first"); return; }
     setPreparing(true);
     try {
-      if (await prepare(siteUrl)) {
+      if (await prepare(siteUrl, skipWpCheck)) {
         toast.success("Site URL saved — now install the plugin on the WordPress site");
         await fetchSite();
       }
@@ -265,10 +301,11 @@ export function ConnectSitePanel({ clientId, mode = "admin", onSiteConnected, ad
                     onKeyDown={(e) => e.key === "Enter" && handleAdminPrepare()}
                     className="font-mono text-sm"
                   />
-                  <Button size="sm" onClick={handleAdminPrepare} disabled={preparing} className="shrink-0">
+                  <Button size="sm" onClick={() => handleAdminPrepare()} disabled={preparing} className="shrink-0">
                     {preparing ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save URL"}
                   </Button>
                 </div>
+                {renderConnectFeedback(() => handleAdminPrepare(true))}
                 {site?.status === "pending" && (
                   <p className="text-xs text-amber-600 dark:text-amber-400">
                     URL saved ({site.site_url}) — waiting for the plugin to be activated on the WordPress site.
@@ -406,16 +443,32 @@ export function ConnectSitePanel({ clientId, mode = "admin", onSiteConnected, ad
                   value={wpAdminUrl || (site ? site.site_url : "")}
                   onChange={(e) => setWpAdminUrl(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleConnect()}
+                  aria-invalid={!!connectError}
                   className="font-mono text-sm"
                 />
-                <Button onClick={handleConnect} className="gap-2 shrink-0">
-                  <ExternalLink className="h-4 w-4" />
+                <Button onClick={() => handleConnect()} disabled={preparing} className="gap-2 shrink-0">
+                  {preparing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
                   {site?.status === "disconnected" ? "Reconnect" : "Connect"}
                 </Button>
               </div>
+              {renderConnectFeedback(() => handleConnect(true))}
               <p className="text-xs text-muted-foreground">
                 Make sure you're logged into WordPress admin first. Clicking Connect downloads the plugin ZIP and opens the WordPress upload screen.
               </p>
+              {uploadUrl && (
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild size="sm" variant="outline" className="gap-2">
+                    <a href={PLUGIN_DOWNLOAD_URL} download="orange-door.zip">
+                      <Download className="h-4 w-4" /> Download plugin
+                    </a>
+                  </Button>
+                  <Button asChild size="sm" variant="outline" className="gap-2">
+                    <a href={uploadUrl} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="h-4 w-4" /> Open WordPress upload page
+                    </a>
+                  </Button>
+                </div>
+              )}
             </div>
 
             {/* Step 2 — what to do on WP side */}
