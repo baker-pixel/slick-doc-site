@@ -1,4 +1,8 @@
 {
+  "redirects": [
+    { "source": "/gap-call", "destination": "https://calendly.com/baker-orangedoormarketing/meet-baker", "permanent": false },
+    { "source": "/gap-call/:path*", "destination": "https://calendly.com/baker-orangedoormarketing/meet-baker", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
   ],

@@ -654,7 +654,7 @@ export function ClientActivityTab({ clientAccountId, clientEmail, firstName, bus
         if (onTabChange) onTabChange("social");
         break;
       case "client_calendar": {
-        const url = step.payload?.calendar_url || "https://calendly.com/baker-orangedoor";
+        const url = step.payload?.calendar_url || "https://calendly.com/baker-orangedoormarketing/meet-baker";
         window.open(url, "_blank");
         // Don't auto-complete — show a confirm button so we know they actually booked
         setCalendarOpenedSteps((prev) => new Set([...prev, step.id]));

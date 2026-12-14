@@ -80,7 +80,7 @@ function getDefaultVariableExample(varName: string): string {
     businessName: "Acme Corp",
     email: "john@acme.com",
     websiteUrl: "https://acme.com",
-    schedulingLink: "https://calendly.com/orangedoor/30min",
+    schedulingLink: "https://calendly.com/baker-orangedoormarketing/meet-baker",
     reportLink: "https://orangedoormarketing.com/report/abc123",
     unsubscribeLink: "https://orangedoormarketing.com/unsubscribe?token=xyz",
     dashboardLink: "https://orangedoormarketing.com/portal",

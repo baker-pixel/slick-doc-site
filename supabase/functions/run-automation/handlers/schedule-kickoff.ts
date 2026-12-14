@@ -3,7 +3,7 @@ import { createDeliverable, formatDate } from "../shared.ts";
 
 export async function sendKickoffScheduler(supabase: any, client: ClientData) {
   const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-  const KICKOFF_CALENDAR_URL = "https://calendly.com/orangedoor/kickoff";
+  const KICKOFF_CALENDAR_URL = "https://calendly.com/baker-orangedoormarketing/meet-baker";
 
   if (RESEND_API_KEY) {
     await fetch("https://api.resend.com/emails", {
