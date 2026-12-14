@@ -4,7 +4,7 @@ import { createDeliverable, formatDate } from "../shared.ts";
 export async function scheduleStrategyCall(supabase: any, client: ClientData, inputData?: Record<string, unknown>) {
   const reportDate = formatDate();
   const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-  const STRATEGY_CALENDAR_URL = "https://calendly.com/orangedoor/strategy";
+  const STRATEGY_CALENDAR_URL = "https://calendly.com/baker-orangedoormarketing/meet-baker";
 
   const { data: recentReport } = await supabase
     .from("client_reports")

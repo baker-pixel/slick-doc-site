@@ -78,7 +78,7 @@ interface ClientAccount {
 
 // Auto-populated variable values
 const AUTO_FILL_VARIABLES: Record<string, string> = {
-  schedulingLink: "https://calendly.com/orangedoormarketing/discovery",
+  schedulingLink: "https://calendly.com/baker-orangedoormarketing/meet-baker",
   unsubscribeLink: "{{unsubscribeLink}}", // Will be replaced by tracking system
   dashboardLink: `${getClientPortalOrigin()}/portal`,
   websiteUrl: "https://orangedoormarketing.com",
