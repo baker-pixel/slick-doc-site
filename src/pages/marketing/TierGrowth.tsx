@@ -19,44 +19,29 @@ const heroImages = [
 const features = [
   {
     icon: Check,
-    title: "Everything in Level I",
-    description: "All Foundation features included as your baseline for growth.",
+    title: "Everything in Foundation",
+    description: "Monthly Google Business Profile posts, SEO work, Google Analytics setup and the website conversion tune-up.",
     highlight: true,
   },
   {
     icon: Target,
     title: "Landing Page Pack (3-5 pages)",
-    description: "High-converting landing pages designed for your key services and campaigns.",
-  },
-  {
-    icon: Mail,
-    title: "Email & SMS Automation",
-    description: "Automated nurture sequences that convert leads while you sleep.",
-  },
-  {
-    icon: RefreshCw,
-    title: "Retargeting Ads Setup",
-    description: "Re-engage website visitors with strategic remarketing campaigns.",
+    description: "Landing pages built for your key services and campaigns.",
   },
   {
     icon: Users,
-    title: "CRM Pipeline Optimization",
-    description: "Streamline your sales process with optimized pipeline stages and automation.",
+    title: "Lead Outreach",
+    description: "We reach out to prospective customers on your behalf.",
   },
   {
-    icon: FileText,
-    title: "2 Blogs/Month",
-    description: "Double the content to accelerate your organic growth and authority.",
+    icon: Mail,
+    title: "Email Follow-Up",
+    description: "Automated email follow-up so leads don't go cold.",
   },
   {
-    icon: LineChart,
-    title: "Monthly SEO Optimization",
-    description: "Continuous improvements to keep you climbing the search rankings.",
-  },
-  {
-    icon: Phone,
-    title: "Monthly Strategy Call",
-    description: "Dedicated time with your strategist to review progress and plan ahead.",
+    icon: RefreshCw,
+    title: "Social Posting",
+    description: "We post for you to Instagram, Facebook, LinkedIn and X.",
   },
 ];
 
@@ -64,7 +49,7 @@ export default function TierGrowth() {
   useSeo({
     title: "SYSTEM Growth | Orange Door Marketing",
     description:
-      "The SYSTEM Growth level: landing pages, email and SMS automation, retargeting and monthly SEO, all done for you.",
+      "The SYSTEM Growth level: landing pages, lead outreach, email follow-up and social posting, all done for you.",
     path: "/pricing/growth",
   });
   const [currentImage, setCurrentImage] = useState(0);

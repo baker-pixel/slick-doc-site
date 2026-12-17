@@ -19,44 +19,19 @@ const heroImages = [
 const features = [
   {
     icon: Check,
-    title: "Everything in Level II",
-    description: "All Foundation and Growth features as your baseline for transformation.",
+    title: "Everything in Growth",
+    description: "All Growth features except the website tune-up and landing page pack, which the rebuild replaces.",
     highlight: true,
   },
   {
     icon: Globe,
     title: "Full Website Rebuild",
-    description: "Complete redesign and rebuild of your website for maximum conversions.",
-  },
-  {
-    icon: Search,
-    title: "Advanced SEO Program",
-    description: "Comprehensive SEO strategy with advanced link building and content.",
-  },
-  {
-    icon: Magnet,
-    title: "Lead Magnet Development",
-    description: "Create compelling lead magnets that capture high-intent prospects.",
-  },
-  {
-    icon: GitBranch,
-    title: "Full Funnel Buildout",
-    description: "Complete marketing funnel from awareness to conversion and beyond.",
+    description: "A complete rebuild of your website.",
   },
   {
     icon: Handshake,
-    title: "Sales Enablement System",
-    description: "Tools and processes to supercharge your sales team's effectiveness.",
-  },
-  {
-    icon: Heart,
-    title: "Retention Engine Setup",
-    description: "Automated systems to increase customer lifetime value and loyalty.",
-  },
-  {
-    icon: BarChart3,
-    title: "Full Analytics Suite",
-    description: "Enterprise-grade analytics with custom dashboards and reporting.",
+    title: "Ongoing Website Management",
+    description: "After the rebuild, we keep managing your site month to month.",
   },
 ];
 
@@ -72,7 +47,7 @@ export default function TierTransformation() {
   useSeo({
     title: "SYSTEM Transformation | Orange Door Marketing",
     description:
-      "The SYSTEM Transformation level: a full website rebuild, advanced SEO, funnel buildout and complete analytics.",
+      "The SYSTEM Transformation level: a full website rebuild, then ongoing management of your site.",
     path: "/pricing/transformation",
   });
   const [currentImage, setCurrentImage] = useState(0);

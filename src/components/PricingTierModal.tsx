@@ -34,36 +34,20 @@ const planDetails: Record<string, PlanDetails> = {
     popular: false,
     features: [
       {
-        title: "Website Conversion Tune-Up",
-        description: "We audit your current website and implement quick-win optimizations to improve visitor-to-lead conversion. This includes fixing calls-to-action, improving page speed, and optimizing forms to capture more leads from your existing traffic."
-      },
-      {
-        title: "Local Visibility Upgrade",
-        description: "We optimize your Google Business Profile, ensure NAP (Name, Address, Phone) consistency across directories, and set up local citations to help you rank higher in local searches when potential customers are looking for your services nearby."
-      },
-      {
-        title: "Basic SEO Cleanup",
-        description: "We fix technical SEO issues like broken links, missing meta tags, slow-loading pages, and mobile responsiveness problems. This ensures search engines can properly crawl and index your site for relevant keywords."
-      },
-      {
-        title: "Review Generation Setup",
-        description: "We implement automated systems to request reviews from satisfied customers at the right moment. Includes email/SMS templates and timing strategies to maximize positive reviews on Google, Yelp, and industry-specific platforms."
-      },
-      {
-        title: "Analytics & KPI Setup",
-        description: "We configure Google Analytics 4, set up conversion tracking, and create custom dashboards so you can see exactly where your leads come from and which marketing channels deliver the best ROI."
-      },
-      {
         title: "Monthly Google Business Profile Posts",
-        description: "We create and publish 4 posts per month to your Google Business Profile featuring updates, offers, and engaging content to keep your profile active and improve local search visibility."
+        description: "We publish regular posts to your Google Business Profile to keep it active and help nearby customers find you."
       },
       {
-        title: "1 Blog Article/Month",
-        description: "We research, write, and publish one SEO-optimized blog article each month targeting keywords your ideal customers are searching for. Each article is designed to drive organic traffic and establish your expertise."
+        title: "SEO Work",
+        description: "We do ongoing SEO work on your site and listings to help you show up in search."
       },
       {
-        title: "Quarterly SEO Tuning",
-        description: "Every quarter, we analyze your SEO performance, research new keyword opportunities, update existing content, and adjust strategy based on what's working. This keeps your search rankings improving over time."
+        title: "Google Analytics Setup",
+        description: "We set up Google Analytics so you can see where your leads come from."
+      },
+      {
+        title: "Website Conversion Tune-Up",
+        description: "We improve your existing website so more visitors turn into leads."
       }
     ]
   },
@@ -78,36 +62,24 @@ const planDetails: Record<string, PlanDetails> = {
     popular: true,
     features: [
       {
-        title: "Everything in Level I",
-        description: "You get all the benefits of SYSTEM Foundation including website optimization, local visibility, SEO cleanup, review generation, analytics setup, Google Business posts, monthly blog content, and quarterly SEO tuning."
+        title: "Everything in Foundation",
+        description: "Monthly Google Business Profile posts, SEO work, Google Analytics setup and the website conversion tune-up."
       },
       {
         title: "Landing Page Pack (3-5 pages)",
-        description: "We design and build 3-5 high-converting landing pages tailored to specific services, offers, or audience segments. Each page is optimized for conversions with compelling copy, strategic design, and proper tracking."
+        description: "We design and build 3-5 landing pages for your key services, offers or audiences."
       },
       {
-        title: "Email & SMS Automation",
-        description: "We set up automated nurture sequences that follow up with leads at the perfect time. Includes welcome series, abandoned inquiry recovery, appointment reminders, and re-engagement campaigns that work 24/7."
+        title: "Lead Outreach",
+        description: "We reach out to prospective customers on your behalf."
       },
       {
-        title: "Retargeting Ads Setup",
-        description: "We configure Facebook/Instagram and Google retargeting campaigns to bring back website visitors who didn't convert. These 'warm' audiences convert at 3-5x higher rates than cold traffic."
+        title: "Email Follow-Up",
+        description: "We follow up with your leads by email so they don't go cold."
       },
       {
-        title: "CRM Pipeline Optimization",
-        description: "We audit and optimize your CRM setup to ensure no leads fall through the cracks. Includes pipeline stage configuration, automation rules, task assignments, and reporting dashboards."
-      },
-      {
-        title: "2 Blogs/Month",
-        description: "Double the content output with two SEO-optimized articles per month. More content means more keyword coverage, more organic traffic opportunities, and faster authority building in your industry."
-      },
-      {
-        title: "Monthly SEO Optimization",
-        description: "Instead of quarterly, we actively optimize your SEO every month. This includes content updates, new backlink opportunities, technical fixes, and adapting to algorithm changes faster."
-      },
-      {
-        title: "Monthly Strategy Call",
-        description: "A dedicated monthly video call with your strategist to review performance, discuss priorities, align on upcoming initiatives, and ensure your marketing stays connected to your business goals."
+        title: "Social Posting",
+        description: "We post for you to Instagram, Facebook, LinkedIn and X."
       }
     ]
   },
@@ -122,36 +94,16 @@ const planDetails: Record<string, PlanDetails> = {
     popular: false,
     features: [
       {
-        title: "Everything in Level II",
-        description: "You receive the complete SYSTEM Growth package including all Level I services, landing pages, email/SMS automation, retargeting, CRM optimization, 2 monthly blogs, monthly SEO, and strategy calls."
+        title: "Everything in Growth",
+        description: "All Growth features except the website tune-up and landing page pack, which the rebuild replaces."
       },
       {
         title: "Full Website Rebuild",
-        description: "We design and develop a completely new website from scratch. This includes custom design, conversion-optimized architecture, mobile responsiveness, fast loading speeds, and integration with your marketing stack."
+        description: "We rebuild your website from the ground up."
       },
       {
-        title: "Advanced SEO Program",
-        description: "Enterprise-level SEO including comprehensive keyword strategy, content clusters, technical optimization, link building campaigns, and competitor analysis. We target high-value keywords that drive qualified leads."
-      },
-      {
-        title: "Lead Magnet Development",
-        description: "We create valuable downloadable resources (guides, checklists, templates, calculators) that attract your ideal customers. Includes the content creation, design, landing page, and email sequence."
-      },
-      {
-        title: "Full Funnel Buildout",
-        description: "We architect your complete customer journey from first touch to purchase. This includes awareness content, consideration nurturing, decision triggers, and post-purchase sequences all working together."
-      },
-      {
-        title: "Sales Enablement System",
-        description: "We create tools that help you close deals: proposal templates, case studies, comparison sheets, objection-handling guides, and automated follow-up sequences that support your sales conversations."
-      },
-      {
-        title: "Retention Engine Setup",
-        description: "We build systems to keep customers coming back: loyalty programs, referral incentives, re-engagement campaigns, satisfaction surveys, and automated touchpoints that maximize customer lifetime value."
-      },
-      {
-        title: "Full Analytics Suite",
-        description: "Complete visibility into your marketing performance with custom dashboards, attribution modeling, ROI tracking, predictive analytics, and automated reporting that shows exactly what's working."
+        title: "Ongoing Website Management",
+        description: "After the rebuild, we keep managing your site month to month."
       }
     ]
   }
