@@ -5,6 +5,7 @@ import { CollapsibleCard } from "./CollapsibleCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/hooks/use-toast";
 import { PenLine, Save, Loader2 } from "lucide-react";
@@ -12,11 +13,14 @@ import { PenLine, Save, Loader2 } from "lucide-react";
 interface OutreachSettings {
   signature: { name: string; title: string };
   cta: { label: string; url: string };
+  // "review_first": new lead sequences wait 24h for you to edit/approve, then send on their own.
+  review_mode: "automatic" | "review_first";
 }
 
 const EMPTY_SETTINGS: OutreachSettings = {
   signature: { name: "", title: "" },
   cta: { label: "", url: "" },
+  review_mode: "automatic",
 };
 
 // Merged into every prospect_outreach email run-prospect-drip drafts:
@@ -41,6 +45,7 @@ export function OutreachSettingsCard({ clientAccountId }: { clientAccountId: str
       setSettings({
         signature: { ...EMPTY_SETTINGS.signature, ...stored.signature },
         cta: { ...EMPTY_SETTINGS.cta, ...stored.cta },
+        review_mode: stored.review_mode === "review_first" ? "review_first" : "automatic",
       });
       setFallbackUrl(data?.website_url || "https://orangedoormarketing.com/schedule");
       setLoading(false);
@@ -61,7 +66,7 @@ export function OutreachSettingsCard({ clientAccountId }: { clientAccountId: str
         p_settings: settings,
       });
       if (error) throw error;
-      toast({ title: "Outreach settings saved", description: "Newly drafted emails will use this signature and link." });
+      toast({ title: "Outreach settings saved", description: "Newly drafted emails will use these settings." });
       setHasChanges(false);
     } catch (err) {
       console.error("Failed to save outreach settings:", err);
@@ -129,6 +134,24 @@ export function OutreachSettingsCard({ clientAccountId }: { clientAccountId: str
               placeholder="https://..."
             />
           </div>
+        </div>
+
+        <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+          <div className="space-y-0.5">
+            <Label className="text-sm font-medium">Review emails before they send</Label>
+            <p className="text-xs text-muted-foreground">
+              New lead sequences are held for 24 hours so you can edit the wording, add links and change send times.
+              Anything you haven't approved sends on its own after that, so outreach never stalls.
+            </p>
+          </div>
+          <Switch
+            checked={settings.review_mode === "review_first"}
+            onCheckedChange={(on) => {
+              setSettings((prev) => ({ ...prev, review_mode: on ? "review_first" : "automatic" }));
+              setHasChanges(true);
+            }}
+            aria-label="Review emails before they send"
+          />
         </div>
 
         {hasChanges && (

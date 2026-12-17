@@ -18,6 +18,8 @@ import { ProspectIcpCard } from "./ProspectIcpCard";
 import { OutreachSettingsCard } from "./OutreachSettingsCard";
 import { SmtpSenderSection } from "./SmtpSenderSection";
 import { OutreachEmailViewer, type OutreachSender } from "./OutreachEmailViewer";
+import { OutreachEmailEditor } from "./OutreachEmailEditor";
+import { isViewAsActive } from "@/lib/viewAsClient";
 import { CampaignsSection } from "./CampaignsSection";
 import { OutreachFactsNudge } from "./OutreachFactsNudge";
 import { OutreachInsights } from "./OutreachInsights";
@@ -51,6 +53,10 @@ interface Prospect {
 }
 
 interface ProspectEmail {
+  id?: string;
+  edited_by_client?: boolean;
+  /** While in the future the email is held for the client's review. */
+  hold_until?: string | null;
   drip_step: number | null;
   subject: string;
   html_content: string;
@@ -140,6 +146,8 @@ export default function ClientProspectsTab({ clientAccountId }: { clientAccountI
   // A failed load must not read as "no emails": the timeline would claim a finished lead never started.
   const [emailsError, setEmailsError] = useState(false);
   const [viewingEmail, setViewingEmail] = useState<ProspectEmail | null>(null);
+  const [editingEmail, setEditingEmail] = useState<ProspectEmail | null>(null);
+  const [approving, setApproving] = useState(false);
   // null until the SMTP section reports; outreach is blocked without a mailbox.
   const [hasMailbox, setHasMailbox] = useState<boolean | null>(null);
   const [sequenceSteps, setSequenceSteps] = useState<SequenceStep[] | null>(null);
@@ -217,6 +225,22 @@ export default function ClientProspectsTab({ clientAccountId }: { clientAccountI
     setEmailsError(!!error);
     setEmails(error ? [] : (data as ProspectEmail[]));
     setEmailsLoading(false);
+  };
+
+  const approveHeld = async () => {
+    if (!selected) return;
+    setApproving(true);
+    const { error } = await (supabase.rpc as any)("client_approve_prospect_outreach", {
+      p_client_account_id: clientAccountId,
+      p_prospect_id: selected.id,
+    });
+    setApproving(false);
+    if (error) {
+      toast({ title: "Couldn't approve", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Approved", description: "These emails will go out on their scheduled dates." });
+    openDetail(selected);
   };
 
   // Campaign contacts aren't in the pipeline list above; fetch the row on demand
@@ -702,6 +726,23 @@ export default function ClientProspectsTab({ clientAccountId }: { clientAccountI
                   ) : !emails || emails.length === 0 ? (
                     <p className="text-xs text-muted-foreground">Nothing queued yet — this lead hasn't entered the sequence.</p>
                   ) : (
+                    <>
+                    {(() => {
+                      const heldUntil = emails
+                        .filter((e) => e.status === "pending" && e.hold_until && new Date(e.hold_until) > new Date())
+                        .map((e) => new Date(e.hold_until!))[0];
+                      return heldUntil && !isViewAsActive() ? (
+                        <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                          <span>
+                            Held for your review until {format(heldUntil, "MMM d 'at' h:mm a")}. Edit anything below, or approve to
+                            send as scheduled. Unapproved emails send on their own after that.
+                          </span>
+                          <Button size="sm" className="h-8 shrink-0" onClick={approveHeld} disabled={approving}>
+                            {approving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Approve"}
+                          </Button>
+                        </div>
+                      ) : null;
+                    })()}
                     <ol className="min-w-0">
                       {emails.map((e, i) => {
                         const isSent = e.status === "sent" && !!e.sent_at;
@@ -720,6 +761,7 @@ export default function ClientProspectsTab({ clientAccountId }: { clientAccountI
                             <span className={`absolute left-0 top-0.5 flex h-6 w-6 items-center justify-center rounded-full ${iconColor}`}>
                               <StepIcon className="w-3.5 h-3.5" />
                             </span>
+                            <div className="flex min-w-0 items-stretch gap-2">
                             <button
                               type="button"
                               onClick={() => isSent && setViewingEmail(e)}
@@ -740,10 +782,17 @@ export default function ClientProspectsTab({ clientAccountId }: { clientAccountI
                               <Badge variant="outline" className="text-xs capitalize shrink-0">{e.status}</Badge>
                               {isSent && <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />}
                             </button>
+                            {e.status === "pending" && e.id && !isViewAsActive() && (
+                              <Button type="button" variant="outline" size="sm" className="h-auto shrink-0 text-xs" onClick={() => setEditingEmail(e)}>
+                                Edit
+                              </Button>
+                            )}
+                            </div>
                           </li>
                         );
                       })}
                     </ol>
+                    </>
                   )}
                 </div>
               </div>
@@ -751,6 +800,16 @@ export default function ClientProspectsTab({ clientAccountId }: { clientAccountI
           )}
         </DialogContent>
       </Dialog>
+
+      {editingEmail && selected && (
+        <OutreachEmailEditor
+          email={editingEmail as any}
+          clientAccountId={clientAccountId}
+          prospectName={selected.name}
+          onClose={() => setEditingEmail(null)}
+          onSaved={() => { setEditingEmail(null); openDetail(selected); }}
+        />
+      )}
     </div>
   );
 }

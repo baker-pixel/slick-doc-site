@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 import { PortalTab } from "./ClientPortalSidebar";
 import { CompanyContextCard } from "./CompanyContextCard";
 import { WhatWeKnowCard } from "./WhatWeKnowCard";
+import { TeamCard } from "./TeamCard";
+import { isViewAsActive } from "@/lib/viewAsClient";
 import { CollapsibleSection } from "./PortalUI";
 
 interface ClientSettingsTabProps {
@@ -227,6 +229,8 @@ export function ClientSettingsTab({ userId, clientAccountId, onPreferencesChange
     <div className="space-y-6">
       {/* Read-only summary of everything we hold, with where each line came from */}
       <WhatWeKnowCard clientAccountId={clientAccountId} onNavigate={onNavigate} />
+
+      {!isViewAsActive() && <TeamCard />}
 
       {/* Company Context */}
       <div id="company-context">

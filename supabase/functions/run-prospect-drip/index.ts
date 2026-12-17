@@ -86,11 +86,15 @@ interface ClientAccount {
   outreach_settings?: {
     signature?: { name?: string; title?: string } | null;
     cta?: { label?: string; url?: string } | null;
+    // "review_first": new sequences are held (hold_until) so the client can edit/approve them.
+    review_mode?: "automatic" | "review_first";
   } | null;
 }
 
 // "— {name}, {title}" when the client's set a signature, falling back to
 // the business name (the only signoff that existed before this setting).
+const REVIEW_HOLD_HOURS = 24;
+
 function getSignOff(client: ClientAccount): string {
   const name = client.outreach_settings?.signature?.name?.trim();
   if (!name) return client.business_name;
@@ -665,6 +669,12 @@ serve(async (req) => {
         return { stepNumber, content };
       }));
 
+      // Clients who want to review first get a 24h window to edit/approve; the
+      // emails send on their own afterwards so a busy client never stalls outreach.
+      const holdUntil = client.outreach_settings?.review_mode === "review_first"
+        ? new Date(Date.now() + REVIEW_HOLD_HOURS * 60 * 60 * 1000).toISOString()
+        : null;
+
       let enrolledAny = false;
       for (const { stepNumber, content } of drafted) {
         if (!content) continue;
@@ -689,6 +699,7 @@ serve(async (req) => {
             drip_step: stepNumber,
             is_final_step: isFinalStep,
           },
+          ...(holdUntil ? { hold_until: holdUntil } : {}),
         });
         if (queueErr?.code === "23505") {
           // An overlapping run (or a manual one) queued this step between our check and our
