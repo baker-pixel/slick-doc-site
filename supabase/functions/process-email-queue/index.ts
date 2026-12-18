@@ -406,6 +406,8 @@ const handler = async (req: Request): Promise<Response> => {
       .select("*")
       .eq("status", "pending")
       .lte("scheduled_for", new Date().toISOString())
+      // Sequences a client asked to review first stay put until approved or the hold lapses.
+      .or(`hold_until.is.null,hold_until.lte.${new Date().toISOString()}`)
       .order("scheduled_for", { ascending: true })
       .limit(200);
 

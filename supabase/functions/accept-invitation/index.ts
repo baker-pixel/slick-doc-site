@@ -99,6 +99,12 @@ serve(async (req) => {
       }
     }
 
+    // First person on an account becomes primary; later joiners stay secondary.
+    await supabase.rpc("claim_primary_if_none", {
+      p_client_account_id: invite.client_account_id,
+      p_user_id: user.id,
+    });
+
     const { error: roleErr } = await supabase
       .from("user_roles")
       .upsert({ user_id: user.id, role: "client" }, { onConflict: "user_id,role" });

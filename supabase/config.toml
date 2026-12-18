@@ -198,6 +198,10 @@ verify_jwt = false
 [functions.accept-invitation]
 verify_jwt = false
 
+# Validates the caller's JWT itself and checks portal membership + primary role.
+[functions.manage-team]
+verify_jwt = false
+
 [functions.get-prospect-report]
 verify_jwt = false
 
