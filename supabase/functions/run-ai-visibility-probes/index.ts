@@ -14,6 +14,11 @@ import { checkPipelineAuth } from "../_shared/core/auth.ts";
 // date -- instead of bursting everyone on one day.
 const PROBE_CADENCE_DAYS = 30;
 
+// ChatGPT only for now. Flip to true to probe Claude as well (needs
+// ANTHROPIC_API_KEY); the code path and the 'claude' value in
+// ai_visibility_runs.model are kept so nothing else has to change.
+const PROBE_CLAUDE = false;
+
 /** How much a mention is worth toward the rollup score, by rank. A mention
  * with no parseable position (prose answer, not a numbered list) still
  * counts, at a fixed mid-weight -- it's a real citation, just not rankable. */
@@ -57,7 +62,7 @@ serve(async (req) => {
   // ANTHROPIC_API_KEY isn't provisioned yet -- run the OpenAI half only
   // rather than hard-failing the whole probe. Once the key is added, the
   // Claude half picks up automatically with no code change.
-  if (!anthropicKey) {
+  if (PROBE_CLAUDE && !anthropicKey) {
     console.warn("ANTHROPIC_API_KEY not configured -- skipping the Claude half of every probe this run.");
   }
 
@@ -144,7 +149,7 @@ serve(async (req) => {
           console.error(`OpenAI probe failed for client ${client.id}:`, err);
         }
 
-        if (!anthropicKey) continue;
+        if (!PROBE_CLAUDE || !anthropicKey) continue;
         try {
           const claude = await probeClaude(anthropicKey, prompt.prompt_text, clientName, clientDomain ?? undefined);
           await supabase.from("ai_visibility_runs").insert({
