@@ -11,7 +11,7 @@ interface Props {
   readiness: AiReadinessScore | null;
 }
 
-/** Whether ChatGPT/Claude mention the business: separate from Google rankings. */
+/** Whether ChatGPT mentions the business: separate from Google rankings. */
 export function AiSearchCard({ loading, tier, visibility, readiness }: Props) {
   return (
     <Card>
@@ -19,7 +19,7 @@ export function AiSearchCard({ loading, tier, visibility, readiness }: Props) {
         <CardTitle className="text-base flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" />
           AI Search Visibility
-          <InfoTip text="Separate from Google rankings: this tracks whether ChatGPT and Claude actually mention your business when someone asks for a recommendation in your category." />
+          <InfoTip text="Separate from Google rankings: this tracks whether ChatGPT actually mentions your business when someone asks for a recommendation in your category." />
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -32,7 +32,7 @@ export function AiSearchCard({ loading, tier, visibility, readiness }: Props) {
             <Lock className="h-5 w-5 shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-medium text-foreground">Available on Growth &amp; Transformation plans</p>
-              <p className="text-xs mt-1">We check monthly whether ChatGPT and Claude recommend you when someone asks for a business like yours nearby.</p>
+              <p className="text-xs mt-1">We check monthly whether ChatGPT recommends you when someone asks for a business like yours nearby.</p>
             </div>
           </div>
         ) : (

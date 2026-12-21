@@ -69,7 +69,7 @@ export interface Audit {
   results: AuditResult | null;
 }
 
-// ai_visibility_scores: live, monthly probe of ChatGPT/Claude. Growth+ tiers.
+// ai_visibility_scores: live, monthly probe of ChatGPT (Claude is switched off for now). Growth+ tiers.
 export interface AiVisibilityScore {
   total_score: number;
   mention_rate: number;
