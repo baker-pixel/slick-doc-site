@@ -132,6 +132,8 @@ export const scoreRingStroke = (s: number) =>
 export interface GroupedFinding {
   finding: Finding;
   pageCount: number;
+  /** Every affected page across the grouped findings, for matching applied fixes. */
+  pages: string[];
 }
 
 // Findings are stored per page; group by check so each issue shows once with a
@@ -141,8 +143,8 @@ export function groupFindings(findings: Finding[] | undefined): GroupedFinding[]
   for (const f of findings ?? []) {
     if (INFORMATIONAL_CHECKS.has(f.check_id)) continue;
     const g = grouped.get(f.check_id);
-    if (g) g.pageCount += f.pages.length;
-    else grouped.set(f.check_id, { finding: f, pageCount: f.pages.length });
+    if (g) { g.pageCount += f.pages.length; g.pages.push(...f.pages); }
+    else grouped.set(f.check_id, { finding: f, pageCount: f.pages.length, pages: [...f.pages] });
   }
   return [...grouped.values()];
 }

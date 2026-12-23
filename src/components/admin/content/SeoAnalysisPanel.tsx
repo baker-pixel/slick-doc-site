@@ -15,6 +15,7 @@ import { useAdminAuth } from "@/contexts/AdminAuthContext";
 import { getEdgeErrorMessage, friendlyEdgeMessage } from "@/lib/edge-error";
 import SiteCrawlCard from "./SiteCrawlCard";
 import { groupFindings, pagesLabel } from "@/lib/seoFindings";
+import { appliedProgress, appliedLabel, loadAppliedFixes, type AppliedFix } from "@/lib/seoAppliedFixes";
 
 interface ClientOption { id: string; business_name: string; }
 
@@ -83,10 +84,12 @@ interface FindingRowProps {
   wpConnected: boolean;
   applyingId: string | null;
   applyFix: (f: Finding) => void;
+  applied: AppliedFix[];
   compact?: boolean;
 }
 
-function FindingRow({ f, wpConnected, applyingId, applyFix, compact }: FindingRowProps) {
+function FindingRow({ f, wpConnected, applyingId, applyFix, applied, compact }: FindingRowProps) {
+  const progress = appliedProgress(f.check_id, f.pages, applied);
   return (
     <div className={`flex items-start gap-3 px-4 py-3${compact ? " pl-10" : ""}`}>
                     {sevIcon(f.severity)}
@@ -96,6 +99,11 @@ function FindingRow({ f, wpConnected, applyingId, applyFix, compact }: FindingRo
                         {f.wp_applyable && (
                           <Badge variant="outline" className="text-[10px] gap-1 text-orange-700 border-orange-200">
                             <Wrench className="w-3 h-3" /> WordPress-fixable
+                          </Badge>
+                        )}
+                        {progress && (
+                          <Badge variant="outline" className="text-[10px] gap-1 text-emerald-700 border-emerald-200">
+                            <CheckCircle2 className="w-3 h-3" /> {appliedLabel(progress)}
                           </Badge>
                         )}
                         {f.status === "regressed" && (
@@ -138,7 +146,7 @@ function FindingRow({ f, wpConnected, applyingId, applyFix, compact }: FindingRo
                         onClick={() => applyFix(f)}
                       >
                         {applyingId === f.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Wrench className="w-3.5 h-3.5" />}
-                        Apply
+                        {progress && progress.done >= progress.total ? "Re-apply" : "Apply"}
                       </Button>
                     )}
                   </div>
@@ -154,6 +162,7 @@ export default function SeoAnalysisPanel({ selectedClientId, selectedClientName 
   const [running, setRunning] = useState(false);
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [wpConnected, setWpConnected] = useState(false);
+  const [applied, setApplied] = useState<AppliedFix[]>([]);
 
   const loadClients = useCallback(async () => {
     const { data, error } = await supabase.functions.invoke("admin", {
@@ -203,6 +212,13 @@ export default function SeoAnalysisPanel({ selectedClientId, selectedClientName 
   );
   const latest = clientAudits[0] ?? null;
   const results = latest?.results ?? null;
+
+  // Fixes applied since this audit ran: the audit is a snapshot, so these findings stay open until a re-audit.
+  const loadApplied = useCallback(async () => {
+    if (!clientId || !latest?.created_at) { setApplied([]); return; }
+    setApplied(await loadAppliedFixes(clientId, latest.created_at));
+  }, [clientId, latest?.created_at]);
+  useEffect(() => { loadApplied(); }, [loadApplied]);
   const clientName = clients.find(c => c.id === clientId)?.business_name ?? selectedClientName ?? "";
 
   // findings in action-plan order (falls back to as-stored)
@@ -261,6 +277,7 @@ export default function SeoAnalysisPanel({ selectedClientId, selectedClientName 
         toast({ title: "Queued for WordPress", description: `${f.title} — the site applies it at its next check-in (about 5 minutes).` });
       } else {
         toast({ title: "Applied to WordPress", description: `${f.title} — re-audit will confirm it resolved.` });
+        loadApplied();
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -372,7 +389,7 @@ export default function SeoAnalysisPanel({ selectedClientId, selectedClientName 
             <CardContent className="p-0">
               <div className="divide-y">
                 {groups.map(g => g.items.length === 1 ? (
-                  <FindingRow key={g.items[0].id} f={g.items[0]} wpConnected={wpConnected} applyingId={applyingId} applyFix={applyFix} />
+                  <FindingRow key={g.items[0].id} f={g.items[0]} wpConnected={wpConnected} applyingId={applyingId} applyFix={applyFix} applied={applied} />
                 ) : (
                   <details key={g.check_id} className="group">
                     <summary className="flex cursor-pointer list-none items-start gap-3 px-4 py-3 hover:bg-muted/40">
@@ -381,6 +398,11 @@ export default function SeoAnalysisPanel({ selectedClientId, selectedClientName 
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-medium text-sm">{g.title}</span>
                           <Badge variant="secondary" className="text-[10px]">{pagesLabel(g.pages.length)}</Badge>
+                          {(() => { const gp = appliedProgress(g.check_id, g.pages, applied); return gp ? (
+                            <Badge variant="outline" className="text-[10px] gap-1 text-emerald-700 border-emerald-200">
+                              <CheckCircle2 className="w-3 h-3" /> {appliedLabel(gp)}
+                            </Badge>
+                          ) : null; })()}
                           {g.fixable > 0 && (
                             <Badge variant="outline" className="text-[10px] gap-1 text-orange-700 border-orange-200">
                               <Wrench className="w-3 h-3" /> {g.fixable} fixable
@@ -393,7 +415,7 @@ export default function SeoAnalysisPanel({ selectedClientId, selectedClientName 
                     </summary>
                     <div className="divide-y border-t bg-muted/20">
                       {g.items.map(f => (
-                        <FindingRow key={f.id} f={f} wpConnected={wpConnected} applyingId={applyingId} applyFix={applyFix} compact />
+                        <FindingRow key={f.id} f={f} wpConnected={wpConnected} applyingId={applyingId} applyFix={applyFix} applied={applied} compact />
                       ))}
                     </div>
                   </details>
