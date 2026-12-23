@@ -367,7 +367,18 @@ function trimAnswer(text: string, max = 400): string {
 // auto-apply (it can't invent a question or answer the business never wrote).
 // Form blocks, nav and call-to-action headings are excluded: marking those up
 // would publish wrong structured data.
-function extractQaPairs(html: string): { question: string; answer: string }[] {
+// Pages where FAQ markup would be wrong: archive/listing pages repeat other pages' excerpts
+// (the questions belong to the posts, not the listing), and consent/legal forms are not a
+// public FAQ the business is publishing.
+const NON_FAQ_PATH = /\/(category|tag|author|archives?|feed|search)\/|\/page\/\d+|\/\d{4}\/\d{1,2}(\/|$)|(compliance|consent|privacy|terms|cookie|disclaimer)[a-z-]*\/?$/i;
+export function faqEligibleUrl(url: string): boolean {
+  try { return !NON_FAQ_PATH.test(new URL(url).pathname); } catch { return true; }
+}
+
+// A post byline ("by Jay Niblick | Mar 22, 2018 | Blog ...") is page furniture, not an answer.
+const BYLINE = /^(posted\s+)?by\s+[^|]{2,60}\|\s*[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}/i;
+
+export function extractQaPairs(html: string): { question: string; answer: string }[] {
   const pairs: { question: string; answer: string }[] = [];
   const headingRe = /<h[234][^>]*>([\s\S]*?)<\/h[234]>/gi;
   const matches = [...html.matchAll(headingRe)];
@@ -382,6 +393,7 @@ function extractQaPairs(html: string): { question: string; answer: string }[] {
       .replace(/<form\b[\s\S]*?(<\/form>|$)/gi, " ")
       .replace(/<input\b[^>]*>/gi, " ");
     const answer = toText(slice);
+    if (BYLINE.test(answer)) continue; // a post excerpt that opens with its byline, not an answer
     if (answer.length < 40 || answer.split(" ").length < 6 || FORM_LABELS.test(answer)) continue; // a bare heading or a form, don't fabricate an answer
     const trimmed = trimAnswer(answer);
     if (endsWithLeadIn(trimmed)) continue; // an intro to a list we did not capture, not an answer
@@ -505,7 +517,7 @@ export function parseOnPage(html: string, url: string) {
     has_canonical: low.includes('rel="canonical"') || low.includes("rel='canonical'"),
     has_schema: low.includes('"@type"') || low.includes("application/ld+json"),
     has_entity_schema, has_faq_schema,
-    qa_pairs: has_faq_schema ? [] : extractQaPairs(html), // already marked up -- nothing to extract for
+    qa_pairs: has_faq_schema || !faqEligibleUrl(url) ? [] : extractQaPairs(html), // already marked up, or a page type FAQ markup doesn't belong on
     has_open_graph: low.includes('property="og:') || low.includes("property='og:"),
     // A rendered page with almost no body text is an un-rendered SPA shell --
     // flagged so it never silently scores low. Historically this required
