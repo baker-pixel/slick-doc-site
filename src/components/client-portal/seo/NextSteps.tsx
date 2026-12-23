@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { ListChecks, CheckCircle2, ShieldCheck } from "lucide-react";
 import { InfoTip } from "./SeoPrimitives";
 import type { GroupedFinding } from "./seoTypes";
+import { appliedProgress, type AppliedFix } from "@/lib/seoAppliedFixes";
 
 const VISIBLE = 5;
 
@@ -14,10 +15,12 @@ interface Props {
   hasAudit: boolean;
   /** Only true when the WordPress plugin is connected; otherwise "we can apply this" would be a promise we can't keep. */
   canApply: boolean;
+  /** Fixes applied since the audit ran. The audit is a snapshot, so these still show as open until the next one. */
+  applied?: AppliedFix[];
 }
 
 /** One prioritised to-do list from the audit, plus what's already going well. */
-export function NextSteps({ steps, working, hasAudit, canApply }: Props) {
+export function NextSteps({ steps, working, hasAudit, canApply, applied = [] }: Props) {
   const [showAll, setShowAll] = useState(false);
   if (!hasAudit) return null;
   const shown = showAll ? steps : steps.slice(0, VISIBLE);
@@ -41,7 +44,10 @@ export function NextSteps({ steps, working, hasAudit, canApply }: Props) {
             </div>
           ) : (
             <ol className="space-y-3">
-              {shown.map(({ finding: f, pageCount }, i) => (
+              {shown.map(({ finding: f, pageCount, pages }, i) => {
+                const progress = appliedProgress(f.check_id, pages, applied);
+                const fullyApplied = !!progress && progress.done >= progress.total;
+                return (
                 <li key={f.check_id} className="flex items-start gap-3">
                   <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
                     f.severity === "critical"
@@ -60,13 +66,19 @@ export function NextSteps({ steps, working, hasAudit, canApply }: Props) {
                       {f.effort <= 2 && (
                         <Badge variant="secondary" className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-transparent text-[10px]">Quick win</Badge>
                       )}
-                      {f.wp_applyable && (canApply
+                      {progress && (
+                        <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-transparent text-[10px]">
+                          {fullyApplied ? "Applied" : `Applied to ${progress.done} of ${progress.total} pages`} · we'll confirm at the next check
+                        </Badge>
+                      )}
+                      {f.wp_applyable && !fullyApplied && (canApply
                         ? <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-transparent text-[10px]">We can apply this for you</Badge>
                         : <Badge variant="secondary" className="bg-muted text-muted-foreground border-transparent text-[10px]">One-click once WordPress is connected</Badge>)}
                     </div>
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ol>
           )}
           {steps.length > VISIBLE && (

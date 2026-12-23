@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Search, RefreshCw } from "lucide-react";
@@ -6,6 +6,7 @@ import { ConnectSitePanel } from "@/components/admin/content/ConnectSitePanel";
 import { PluginUpdateNotice } from "@/components/client-portal/PluginUpdateNotice";
 import { WpChangeHistory } from "@/components/client-portal/WpChangeHistory";
 import { pluginNeedsUpdate } from "@/lib/pluginVersion";
+import { loadAppliedFixes, type AppliedFix } from "@/lib/seoAppliedFixes";
 import { SeoScoreCard } from "@/components/admin/shared/SeoScoreCard";
 import { useSeoAudit, useClientSeoContext, useWpSite } from "./seo/useSeoData";
 import { groupFindings, prioritize, workingWell } from "./seo/seoTypes";
@@ -33,6 +34,16 @@ export function ClientSeoTab({ clientAccountId }: Props) {
   const inconclusive = audit?.status === "inconclusive" || result?.status === "inconclusive";
   const steps = useMemo(() => prioritize(groupFindings(result?.findings)), [result]);
   const working = useMemo(() => workingWell(result), [result]);
+
+  // Fixes applied since this audit ran. The audit is a snapshot, so they stay listed until the next one.
+  const [applied, setApplied] = useState<AppliedFix[]>([]);
+  const auditCreatedAt = audit?.created_at;
+  useEffect(() => {
+    if (!auditCreatedAt) { setApplied([]); return; }
+    let cancelled = false;
+    loadAppliedFixes(clientAccountId, auditCreatedAt).then((a) => { if (!cancelled) setApplied(a); });
+    return () => { cancelled = true; };
+  }, [clientAccountId, auditCreatedAt]);
 
   const site = wp.site;
   const siteActive = site && site.status !== "disconnected";
@@ -91,7 +102,7 @@ export function ClientSeoTab({ clientAccountId }: Props) {
           />
         )}
 
-        <NextSteps steps={steps} working={working} hasAudit={!!audit && !inconclusive} canApply={site?.status === "connected"} />
+        <NextSteps steps={steps} working={working} hasAudit={!!audit && !inconclusive} canApply={site?.status === "connected"} applied={applied} />
 
         <AiSearchCard
           loading={ctx.loadingAi}
