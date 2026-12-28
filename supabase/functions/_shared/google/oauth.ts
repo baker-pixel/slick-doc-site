@@ -1,6 +1,8 @@
-// Shared Google OAuth helpers for the GA4 connect flow.
+// Shared Google OAuth helpers for the Analytics (GA4) and Search Console connect flows.
 export const GA_SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
 export const SCOPES = [GA_SCOPE, "openid", "email"];
+export const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
+export const GSC_SCOPES = [GSC_SCOPE, "openid", "email"];
 
 export const redirectUri = () => `${Deno.env.get("SUPABASE_URL")}/functions/v1/google-oauth-callback`;
 
@@ -14,7 +16,8 @@ async function hmacKey() {
   return crypto.subtle.importKey("raw", enc.encode(`ga-state:${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 
-export interface OAuthState { c: string; u: string | null; o: string; exp: number; n: string }
+/** `p` is the product being connected; absent means Analytics. */
+export interface OAuthState { c: string; u: string | null; o: string; p?: "gsc"; exp: number; n: string }
 
 /** Signed, short-lived state so the callback knows which client this is for (and can't be forged). */
 export async function signState(s: Omit<OAuthState, "exp" | "n">): Promise<string> {

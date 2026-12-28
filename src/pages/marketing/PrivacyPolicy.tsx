@@ -164,6 +164,15 @@ const PrivacyPolicy = () => {
               Google user data
             </h2>
             <p>
+              If you connect Google Search Console, we ask for one permission:{" "}
+              <code>https://www.googleapis.com/auth/webmasters.readonly</code> (view your Search
+              Console data), plus your Google email address. We use it only to read search
+              performance (clicks, impressions, click-through rate, position, search queries and
+              pages) for the website you choose, and to display it in your Orange Door client
+              portal. We cannot change anything in your Search Console account. The handling,
+              sharing and revocation terms below apply to this data too.
+            </p>
+            <p>
               If you connect Google Analytics, we ask for one permission:{" "}
               <code>https://www.googleapis.com/auth/analytics.readonly</code> (view your Google
               Analytics data), plus your Google email address to show which account is connected.

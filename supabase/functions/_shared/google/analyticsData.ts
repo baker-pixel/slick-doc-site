@@ -8,7 +8,32 @@ import { decryptToken, encryptToken } from "./tokenCrypto.ts";
 
 export class NeedsReconnect extends Error {}
 
-export async function getAccessToken(supabase: SupabaseClient, conn: any): Promise<string> {
+export type ConnectionTable = "google_analytics_connections" | "google_search_console_connections";
+
+/**
+ * Revoking a token drops the whole grant for that Google account: both products, and every
+ * client that account connected. So only revoke when no other connection relies on it.
+ */
+export async function revokeIfUnshared(supabase: SupabaseClient, conn: any, table: ConnectionTable): Promise<void> {
+  if (!conn.google_email) return;
+  for (const t of ["google_analytics_connections", "google_search_console_connections"] as const) {
+    let q = supabase.from(t).select("id", { count: "exact", head: true }).eq("google_email", conn.google_email);
+    if (t === table) q = q.neq("id", conn.id);
+    const { count, error } = await q;
+    if (error || count) return;
+  }
+  try {
+    await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(await decryptToken(conn.refresh_token_enc))}`, { method: "POST" });
+  } catch (e) {
+    console.error("google revoke failed (continuing):", e);
+  }
+}
+
+export async function getAccessToken(
+  supabase: SupabaseClient,
+  conn: any,
+  table: ConnectionTable = "google_analytics_connections",
+): Promise<string> {
   if (conn.access_token_enc && conn.expires_at && new Date(conn.expires_at).getTime() - Date.now() > 60_000) {
     return await decryptToken(conn.access_token_enc);
   }
@@ -17,12 +42,12 @@ export async function getAccessToken(supabase: SupabaseClient, conn: any): Promi
   if (!r.ok) {
     // invalid_grant = revoked/expired (Testing-mode tokens last 7 days) -> ask the client to reconnect.
     if (r.body?.error === "invalid_grant") {
-      await supabase.from("google_analytics_connections").update({ status: "needs_reconnect", updated_at: new Date().toISOString() }).eq("id", conn.id);
+      await supabase.from(table).update({ status: "needs_reconnect", updated_at: new Date().toISOString() }).eq("id", conn.id);
       throw new NeedsReconnect();
     }
     throw new Error(`Google token refresh failed (${r.status})`);
   }
-  await supabase.from("google_analytics_connections").update({
+  await supabase.from(table).update({
     access_token_enc: await encryptToken(r.body.access_token),
     expires_at: new Date(Date.now() + (Number(r.body.expires_in) || 3600) * 1000).toISOString(),
     updated_at: new Date().toISOString(),

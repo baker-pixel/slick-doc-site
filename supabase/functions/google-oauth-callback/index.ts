@@ -1,20 +1,23 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { GA_SCOPE, redirectUri, safeReturnOrigin, tokenRequest, verifyState } from "../_shared/google/oauth.ts";
+import { GA_SCOPE, GSC_SCOPE, redirectUri, safeReturnOrigin, tokenRequest, verifyState } from "../_shared/google/oauth.ts";
 import { encryptToken } from "../_shared/google/tokenCrypto.ts";
 
 // Google sends the browser here after consent. Authenticated by the HMAC-signed `state` created in
 // google-analytics-connect (no Supabase JWT). Exchanges the code, stores encrypted tokens, then
 // sends the user back to the portal Analytics tab.
+// Serves both Analytics and Search Console (state.p), so there is one redirect URI to register.
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   const state = await verifyState(url.searchParams.get("state"));
   // Unverifiable state: never redirect anywhere based on it.
   if (!state) return new Response("This link has expired. Please go back to your portal and try again.", { status: 400 });
 
+  const gsc = state.p === "gsc";
+  const table = gsc ? "google_search_console_connections" : "google_analytics_connections";
   const back = (result: string) => {
     const dest = new URL("/portal", safeReturnOrigin(state.o));
     dest.searchParams.set("tab", "analytics");
-    dest.searchParams.set("google", result);
+    dest.searchParams.set(gsc ? "gsc" : "google", result);
     return Response.redirect(dest.toString(), 302);
   };
 
@@ -28,8 +31,8 @@ Deno.serve(async (req) => {
       console.error("google token exchange failed:", tok.status, tok.body?.error);
       return back("error");
     }
-    // Granular consent lets people untick the Analytics permission; without it the connection is useless.
-    if (!String(tok.body.scope ?? "").split(" ").includes(GA_SCOPE)) return back("scope");
+    // Granular consent lets people untick the data permission; without it the connection is useless.
+    if (!String(tok.body.scope ?? "").split(" ").includes(gsc ? GSC_SCOPE : GA_SCOPE)) return back("scope");
     if (!tok.body.refresh_token) {
       console.error("google returned no refresh_token");
       return back("error");
@@ -41,12 +44,12 @@ Deno.serve(async (req) => {
 
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // Switching Google accounts invalidates the previously chosen property.
-    const { data: existing } = await supabase.from("google_analytics_connections")
+    // Switching Google accounts invalidates the previously chosen property/site.
+    const { data: existing } = await supabase.from(table)
       .select("google_email").eq("client_id", state.c).maybeSingle();
     const sameAccount = existing && existing.google_email === (info.email ?? null);
 
-    const { error } = await supabase.from("google_analytics_connections").upsert({
+    const { error } = await supabase.from(table).upsert({
       client_id: state.c,
       google_email: info.email ?? null,
       refresh_token_enc: await encryptToken(tok.body.refresh_token),
@@ -55,7 +58,7 @@ Deno.serve(async (req) => {
       scopes: tok.body.scope,
       status: "connected",
       updated_at: new Date().toISOString(),
-      ...(sameAccount ? {} : { property_id: null, property_name: null }),
+      ...(sameAccount ? {} : gsc ? { site_url: null } : { property_id: null, property_name: null }),
     }, { onConflict: "client_id" });
     if (error) throw error;
 

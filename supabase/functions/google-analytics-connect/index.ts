@@ -2,8 +2,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { handleOptions, jsonResponse, errorResponse } from "../_shared/core/http.ts";
 import { checkClientOrAdminAuth } from "../_shared/core/auth.ts";
 import { SCOPES, redirectUri, safeReturnOrigin, signState, tokenRequest } from "../_shared/google/oauth.ts";
-import { decryptToken, encryptToken } from "../_shared/google/tokenCrypto.ts";
-import { fetchGaWindow, getAccessToken, google, NeedsReconnect } from "../_shared/google/analyticsData.ts";
+import { fetchGaWindow, getAccessToken, google, NeedsReconnect, revokeIfUnshared } from "../_shared/google/analyticsData.ts";
 
 // Portal-facing API for the client's Google Analytics connection. One endpoint, several actions:
 //   status | start | properties | select_property | report | window | disconnect
@@ -51,9 +50,7 @@ Deno.serve(async (req) => {
 
     if (action === "disconnect") {
       if (conn) {
-        try {
-          await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(await decryptToken(conn.refresh_token_enc))}`, { method: "POST" });
-        } catch (e) { console.error("google revoke failed (continuing):", e); }
+        await revokeIfUnshared(supabase, conn, "google_analytics_connections");
         const { error } = await supabase.from("google_analytics_connections").delete().eq("id", conn.id);
         if (error) throw error;
       }

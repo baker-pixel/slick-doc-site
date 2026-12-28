@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BarChart3, Download, Eye, Heart, TrendingUp, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -15,6 +16,7 @@ import { InsightsStrip } from "./analytics/InsightsStrip";
 import { OutreachTab } from "./analytics/OutreachTab";
 import { RangeToggle, type Range } from "./analytics/RangeToggle";
 import { ReportsTab } from "./analytics/ReportsTab";
+import { SearchTab } from "./analytics/SearchTab";
 import { SocialTab } from "./analytics/SocialTab";
 import { WebsiteTab } from "./analytics/WebsiteTab";
 import type { PortalTab } from "./ClientPortalSidebar";
@@ -33,6 +35,9 @@ interface ClientAnalyticsTabProps {
  */
 export default function ClientAnalyticsTab({ clientAccountId, businessName, onOpenTab }: ClientAnalyticsTabProps) {
   const [days, setDays] = useState<Range>(28);
+  // Returning from Search Console sign-in (?gsc=...) lands on the Search tab.
+  const [searchParams] = useSearchParams();
+  const [initialTab] = useState(() => (searchParams.has("gsc") ? "search" : "website"));
 
   const ga = useGoogleAnalytics(clientAccountId, days);
   const outreach = useOutreachOverview(clientAccountId, days);
@@ -144,15 +149,19 @@ export default function ClientAnalyticsTab({ clientAccountId, businessName, onOp
       <InsightsStrip insights={insights} />
 
 
-      <Tabs defaultValue="website" className="space-y-6">
+      <Tabs defaultValue={initialTab} className="space-y-6">
         <TabsList>
           <TabsTrigger value="website">Website</TabsTrigger>
+          <TabsTrigger value="search">Google Search</TabsTrigger>
           <TabsTrigger value="outreach">Leads & outreach</TabsTrigger>
           <TabsTrigger value="social">Social</TabsTrigger>
           <TabsTrigger value="reports">Reports</TabsTrigger>
         </TabsList>
         <TabsContent value="website">
           <WebsiteTab ga={ga} days={days} />
+        </TabsContent>
+        <TabsContent value="search">
+          <SearchTab clientAccountId={clientAccountId} days={days} />
         </TabsContent>
         <TabsContent value="outreach">
           <OutreachTab data={o} loading={outreach.isLoading} failed={outreach.isError} days={days} onOpenTab={onOpenTab} />

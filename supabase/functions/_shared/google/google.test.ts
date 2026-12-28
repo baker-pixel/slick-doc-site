@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { decryptToken, encryptToken } from "./tokenCrypto.ts";
 import { safeReturnOrigin, signState, verifyState } from "./oauth.ts";
+import { searchWindows } from "./searchConsole.ts";
 
 Deno.env.set("GOOGLE_TOKEN_KEY", btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))));
 Deno.env.set("GOOGLE_CLIENT_SECRET", "test-secret");
@@ -28,4 +29,10 @@ Deno.test("return origin is limited to our own hosts", () => {
   assertEquals(safeReturnOrigin("https://client.orangedoormarketing.com/portal"), "https://client.orangedoormarketing.com");
   assertEquals(safeReturnOrigin("https://orangedoormarketing.com.evil.com"), "https://orangedoormarketing.com");
   assertEquals(safeReturnOrigin("https://evilorangedoormarketing.com"), "https://orangedoormarketing.com");
+});
+
+Deno.test("search windows end at the last final day and do not overlap", () => {
+  const w = searchWindows(7, Date.parse("2026-12-28T12:00:00Z"));
+  assertEquals(w.current, { startDate: "2026-12-19", endDate: "2026-12-25" });
+  assertEquals(w.previous, { startDate: "2026-12-12", endDate: "2026-12-18" });
 });
