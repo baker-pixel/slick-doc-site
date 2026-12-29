@@ -482,7 +482,9 @@ export function contentSample(html: string, max = 1200): string {
 export function parseOnPage(html: string, url: string) {
   const low = html.toLowerCase();
   const title = decodeEntities((html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ?? "").trim());
-  const meta_description = decodeEntities((html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i)?.[1] ?? "").trim());
+  // Read attributes by name: `content` often comes before `name`, and may contain an apostrophe.
+  const descTag = (html.match(/<meta\b[^>]*>/gi) ?? []).find((t) => attr(t, "name")?.toLowerCase() === "description");
+  const meta_description = decodeEntities((descTag ? attr(descTag, "content") ?? "" : "").trim());
   const h1_count = (html.match(/<h1[\s>]/gi) ?? []).length;
   const text = html.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "").replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   const word_count = text ? text.split(/\s+/).length : 0;

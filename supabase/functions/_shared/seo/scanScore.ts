@@ -11,7 +11,7 @@ import { runChecks, type Finding } from "./seoChecks.ts";
 import { RUBRIC_VERSION, computeScores } from "./seoRubric.ts";
 import type { PageSignals } from "./seoSignals.ts";
 
-export const SCAN_SCORE_VERSION = `scan-score.v1+${RUBRIC_VERSION}`;
+export const SCAN_SCORE_VERSION = `scan-score.v2+${RUBRIC_VERSION}`;
 
 export interface MeasuredCheck {
   check_id: string;
@@ -33,7 +33,8 @@ export interface SearchTechnicalResult {
 
 /** SEO = on-page + content health; Technical = technical health. Per page, then averaged. */
 export function scoreSearchAndTechnical(pages: PageSignals[]): SearchTechnicalResult {
-  const reachable = pages.filter((p) => p.reachable);
+  // Homepage is first. A noindex page further in (search, thank-you) is hidden on purpose.
+  const reachable = pages.filter((p, i) => p.reachable && (i === 0 || !p.noindex));
   const raw = reachable.flatMap(runChecks);
   const findings = raw.map((f) => ({ category: f.category, severity: f.severity, check_id: f.check_id, page: f.pages[0] }));
   const { subscores } = computeScores(findings, { pages: reachable.map((p) => p.url), performancePages: [] });
@@ -85,14 +86,17 @@ function clickableTexts(html: string): string[] {
 }
 
 /** What a visitor can actually do on the page. Fixed points per signal; every point traces to something in the HTML. */
-export function scoreConversion(html: string): ConversionResult {
-  const text = html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ");
+export function scoreConversion(html: string, contactHtml = ""): ConversionResult {
+  // A form, phone number or booking link often lives only on the contact page.
+  const both = `${html}\n${contactHtml}`;
+  const strip = (h: string) => h.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ");
+  const text = strip(html);
   const ctas = new Set(clickableTexts(html).filter((t) => ACTION_WORDS.test(t)).map((t) => t.toLowerCase()));
 
-  const form = /<form[\s>][\s\S]*?<(input|textarea|select)\b/i.test(html);
-  const tel = /href=["']tel:/i.test(html);
-  const phoneShown = !tel && /\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/.test(text);
-  const booking = /calendly\.com|acuityscheduling|cal\.com|savvycal|youcanbook|setmore|squareup\.com\/appointments|meetings\.hubspot|\/book(-now|ing)?\b|\/schedule\b/i.test(html);
+  const form = /<form[\s>][\s\S]*?<(input|textarea|select)\b/i.test(both);
+  const tel = /href=["']tel:/i.test(both);
+  const phoneShown = !tel && /\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/.test(strip(both));
+  const booking = /calendly\.com|acuityscheduling|cal\.com|savvycal|youcanbook|setmore|squareup\.com\/appointments|meetings\.hubspot|\/book(-now|ing)?\b|\/schedule\b/i.test(both);
   const trust = /\b(licensed|insured|bonded|certified|accredited|award[- ]winning|guarantee[d]?|years of experience|since (19|20)\d\d|family[- ]owned|bbb|a\+ rating)\b/i.test(text);
   const offer = /free (quote|estimate|consultation|audit|trial|assessment|demo)|no[- ]obligation|\$\s?\d|\bpricing\b|starting at/i.test(text);
 
@@ -109,10 +113,10 @@ export function scoreConversion(html: string): ConversionResult {
   const findings: string[] = [];
   const recommendations: string[] = [];
   const found = signals.filter((s) => s.found).map((s) => s.label.toLowerCase());
-  if (found.length) findings.push(`Found on the page: ${found.join("; ")}.`);
-  if (!form) { findings.push("No contact or lead form on the page."); recommendations.push("Add a short contact form (name, email, one question) where visitors can reach you without leaving the page."); }
+  if (found.length) findings.push(`Found on your site: ${found.join("; ")}.`);
+  if (!form) { findings.push("No contact or lead form on your homepage or contact page."); recommendations.push("Add a short contact form (name, email, one question) where visitors can reach you without leaving the page."); }
   if (!tel) {
-    findings.push(phoneShown ? "A phone number is shown but isn't tap-to-call on phones." : "No phone number on the page.");
+    findings.push(phoneShown ? "A phone number is shown but isn't tap-to-call on phones." : "No phone number on your homepage or contact page.");
     recommendations.push(phoneShown ? "Make the phone number a tap-to-call link." : "Show a phone number in the header as a tap-to-call link.");
   }
   if (ctas.size === 0) { findings.push("No clear action buttons such as Book, Get a quote or Contact us."); recommendations.push("Add a prominent button with a specific action in the first screen of the page."); }

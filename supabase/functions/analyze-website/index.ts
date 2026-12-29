@@ -213,7 +213,11 @@ serve(async (req) => {
 
     console.log("Analyzing website:", url, "Industry:", industry || "not specified");
 
-    const auditResult = await auditWebsiteDetailed(url);
+    let auditResult = await auditWebsiteDetailed(url);
+    // An un-rendered JavaScript shell has nothing to measure; scoring it would report a near-perfect site.
+    if (auditResult.ok && auditResult.audit.signals.looks_like_empty_spa) {
+      auditResult = { ok: false, reason: "needs_javascript" };
+    }
     if (!auditResult.ok) {
       // The lead is already saved but got no report -- surface it so someone
       // can follow up instead of the visitor silently hearing nothing.
@@ -240,11 +244,11 @@ serve(async (req) => {
       );
     }
     const audit = auditResult.audit;
-    const { html: htmlContent, signals, readiness, additionalPages, pageSignals } = audit;
+    const { html: htmlContent, signals, readiness, additionalPages, pageSignals, contactHtml } = audit;
 
     // The numbers come from fixed, evidence-backed rules; the AI below only explains them.
     const measured = scoreSearchAndTechnical(pageSignals);
-    const conversion = scoreConversion(htmlContent);
+    const conversion = scoreConversion(htmlContent, contactHtml);
     console.log("Fetched HTML length:", htmlContent.length, "| additional pages found:", additionalPages.length);
 
     const truncatedHtml = htmlContent.substring(0, 50000);

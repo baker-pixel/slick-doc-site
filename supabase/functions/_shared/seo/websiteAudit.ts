@@ -24,10 +24,19 @@ export interface WebsiteAudit {
   additionalPages: { url: string; text: string }[];
   /** Homepage first, then the extra real pages that could be fetched: parsed signals for the deterministic checks. */
   pageSignals: PageSignals[];
+  /** The contact/booking page the homepage links to, or "" if there is none we could fetch. */
+  contactHtml: string;
 }
 
 function toPageSignals(html: string, url: string): PageSignals {
   return { url, reachable: true, fetched_via: "plain", status_code: 200, ...parseOnPage(html, url), performance: null };
+}
+
+/** The same-site page a visitor would use to get in touch, taken from the homepage's own links. */
+export function findContactUrl(links: string[]): string | null {
+  const path = (u: string) => new URL(u).pathname;
+  return links.find((u) => /contact|get-in-touch/i.test(path(u))) ??
+    links.find((u) => /\/(book|schedule|appointment|quote|estimate)/i.test(path(u))) ?? null;
 }
 
 function stripToText(html: string): string {
@@ -89,7 +98,7 @@ async function fetchAdditionalPages(homeUrl: string): Promise<Array<{ url: strin
 const BROWSER_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
-export type AuditFailureReason = "timeout" | "blocked" | "not_found" | "server_error" | "unreachable" | "not_html" | "empty" | "invalid_url";
+export type AuditFailureReason = "timeout" | "blocked" | "not_found" | "server_error" | "unreachable" | "not_html" | "empty" | "invalid_url" | "needs_javascript";
 
 export type AuditResult =
   | { ok: true; audit: WebsiteAudit }
@@ -105,6 +114,7 @@ export const AUDIT_FAILURE_MESSAGES: Record<AuditFailureReason, string> = {
   unreachable: "We couldn't connect to that website. Please check the address and try again.",
   not_html: "That address doesn't look like a regular web page. Please enter your website's home page.",
   invalid_url: "That doesn't look like a public website address. Please enter your website's home page, like https://yourbusiness.com.",
+  needs_javascript: "Your page shows almost nothing until JavaScript runs, so we couldn't score it. That matters: many AI tools, and sometimes Google, see the same near-empty page. Book a free call and we'll review it by hand.",
   empty: "That page came back empty, so there was nothing to analyze. Please enter your website's home page.",
 };
 
@@ -183,7 +193,9 @@ export async function auditWebsiteDetailed(url: string, timeoutMs = 12000): Prom
   const extras = await fetchAdditionalPages(finalUrl);
   const additionalPages = extras.map(({ url: u, text }) => ({ url: u, text }));
   const pageSignals = [toPageSignals(html, finalUrl), ...extras.map((e) => e.signals)];
-  return { ok: true, audit: { html, signals, readiness, additionalPages, pageSignals } };
+  const contactUrl = findContactUrl(signals.internal_link_urls);
+  const contactHtml = contactUrl ? await fetchPageHtml(contactUrl) ?? "" : "";
+  return { ok: true, audit: { html, signals, readiness, additionalPages, pageSignals, contactHtml } };
 }
 
 export async function auditWebsite(url: string, timeoutMs = 12000): Promise<WebsiteAudit | null> {

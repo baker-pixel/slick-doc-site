@@ -28,7 +28,9 @@ async function fetchOk(url: string, timeoutMs = 6000): Promise<{ ok: boolean; st
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     const body = res.ok ? await res.text() : "";
-    return { ok: res.ok, status: res.status, body };
+    // Single-page apps answer every path, including /llms.txt, with their HTML shell.
+    const isHtml = /^\s*<(!doctype|html)\b/i.test(body);
+    return { ok: res.ok && !isHtml, status: res.status, body: isHtml ? "" : body };
   } catch {
     return { ok: false, status: 0, body: "" };
   }
@@ -116,14 +118,18 @@ async function scoreLlmsTxt(origin: string): Promise<number> {
   return llms.ok && llms.body.trim().length > 50 ? LLMS_TXT_MAX : 0;
 }
 
-function scoreFactDensity(signals: Signals): number {
-  if (signals.word_count === 0) return 0;
-  const text = signals.text_sample;
+export function visibleText(html: string): string {
+  return html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export function scoreFactDensity(text: string): number {
+  const words = text ? text.split(/\s+/).length : 0;
+  if (words === 0) return 0;
   const priceHits = (text.match(/\$\s?\d/g) ?? []).length;
   const phoneHits = (text.match(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g) ?? []).length;
   const hoursHits = (text.match(/\b\d{1,2}(:\d{2})?\s?(am|pm)\b/gi) ?? []).length;
   const facts = priceHits + phoneHits + hoursHits;
-  const perFiveHundredWords = (facts / Math.max(signals.word_count, 1)) * 500;
+  const perFiveHundredWords = (facts / words) * 500;
   return Math.min(10, Math.round(perFiveHundredWords * 3));
 }
 
@@ -138,10 +144,11 @@ export async function computeAiReadiness(html: string, url: string, signals: Sig
   const blocks = extractJsonLd(html);
   const robots = origin ? await fetchOk(`${origin}/robots.txt`) : { ok: false, status: 0, body: "" };
 
+  const text = visibleText(html);
   const schema_score = scoreSchema(blocks);
   const faq_structure_score = scoreFaq(blocks, html);
-  const entity_consistency_score = scoreEntityConsistency(blocks, signals.text_sample);
-  const fact_density_score = scoreFactDensity(signals);
+  const entity_consistency_score = scoreEntityConsistency(blocks, text);
+  const fact_density_score = scoreFactDensity(text);
   const [crawlability_score, llms_txt_score] = origin
     ? await Promise.all([scoreCrawlability(origin, robots, signals.looks_like_empty_spa), scoreLlmsTxt(origin)])
     : [0, 0];
