@@ -22,7 +22,7 @@ export function scoreEngagementRetention(html: string): SystemVisibleCategory {
   if (signals.length === 0) {
     return {
       score: 20,
-      findings: ["No reviews, testimonials, or ratings visible on the page — visitors see no social proof of past customer satisfaction."],
+      findings: ["We found no reviews, testimonials or star ratings on your homepage."],
       recommendations: ["Add a testimonials section and link out to your Google Business reviews."],
     };
   }
@@ -46,7 +46,7 @@ export function scoreMetricsImprovement(html: string): SystemVisibleCategory {
   if (detected.length === 0) {
     return {
       score: 15,
-      findings: ["No analytics or tracking scripts (Google Analytics, Tag Manager, Meta Pixel) detected on the page — little visibility into what visitors actually do on the site."],
+      findings: ["We found no common tracking tool (Google Analytics, Tag Manager, Meta Pixel) on your homepage. Other tools may not be detected."],
       recommendations: ["Install Google Analytics or Google Tag Manager so traffic and conversions are actually measurable."],
     };
   }
