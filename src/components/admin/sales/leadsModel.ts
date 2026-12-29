@@ -67,6 +67,18 @@ const clean = (v: unknown): string | null => {
   return t || null;
 };
 
+/** The call booking form used to save the phone number in website_url; old rows still have it there. */
+const looksLikePhone = (v: string | null): boolean => !!v && /^\+?[\d\s().-]{7,}$/.test(v);
+
+export function contactDetails(c: { website_url?: unknown; marketing_challenge?: unknown }) {
+  const url = clean(c.website_url);
+  const note = clean(c.marketing_challenge);
+  return {
+    website: looksLikePhone(url) ? null : url,
+    phone: looksLikePhone(url) ? url : (note?.match(/Phone: (.+?)\. Challenge:/)?.[1] ?? null),
+  };
+}
+
 const hostOf = (url: string | null): string | null => {
   if (!url) return null;
   try {
@@ -171,7 +183,7 @@ export function buildLeads(input: LeadInputs, ctx: LeadContext): Lead[] {
     if (!email) continue;
     const name = [clean(c.first_name), clean(c.last_name)].filter(Boolean).join(" ") || null;
     raws.push({ touch: contactTouch(c), email, name, first: clean(c.first_name), last: clean(c.last_name),
-      business: clean(c.business_name), website: clean(c.website_url), phone: null, challenge: clean(c.marketing_challenge),
+      business: clean(c.business_name), ...contactDetails(c), challenge: clean(c.marketing_challenge),
       contactStatus: c.status });
   }
   for (const p of input.pdfLeads ?? []) {

@@ -30,6 +30,7 @@ import { AdminOnboarding } from "@/components/admin/core/AdminOnboarding";
 import { EmailAdminPanel } from "@/components/admin/email/EmailAdminPanel";
 import { GapAnalysisDetailModal } from "@/components/admin/sales/GapAnalysisDetailModal";
 import { LeadsInbox } from "@/components/admin/sales/LeadsInbox";
+import { contactDetails } from "@/components/admin/sales/leadsModel";
 import { ClientManagementPanel } from "@/components/admin/clients/ClientManagementPanel";
 import { AutomationJobsPanel } from "@/components/admin/workflow/AutomationJobsPanel";
 import { AutomationControlCenter } from "@/components/admin/workflow/AutomationControlCenter";
@@ -39,7 +40,6 @@ import { EmailSequencesPanel } from "@/components/admin/email/EmailSequencesPane
 import { EmailTemplatesPanel } from "@/components/admin/email/EmailTemplatesPanel";
 import { CampaignSenderPanel } from "@/components/admin/email/CampaignSenderPanel";
 import { QuickActionsPanel } from "@/components/admin/core/QuickActionsPanel";
-import PipelineDashboard from "@/components/admin/sales/PipelineDashboard";
 import AutomationAlertsPanel from "@/components/admin/workflow/AutomationAlertsPanel";
 import { WordPressSitesPanel } from "@/components/admin/workflow/WordPressSitesPanel";
 import BrandAssetsAdminPanel from "@/components/admin/content/BrandAssetsAdminPanel";
@@ -52,7 +52,6 @@ import { TaskTemplatesPanel } from "@/components/admin/workflow/TaskTemplatesPan
 import { OnboardingAutomationPanel } from "@/components/admin/clients/OnboardingAutomationPanel";
 import { WorkPanel } from "@/components/admin/content/WorkPanel";
 import { GoogleReviewEngine } from "@/components/admin/content/GoogleReviewEngine";
-import LeadScoringPanel from "@/components/admin/sales/LeadScoringPanel";
 import ProspectEnginePanel from "@/components/admin/sales/ProspectEnginePanel";
 import ClientHealthDashboard from "@/components/admin/clients/ClientHealthDashboard";
 import SocialMediaPostsPanel from "@/components/admin/content/SocialMediaPostsPanel";
@@ -776,7 +775,7 @@ const AdminInner = () => {
                           first_name: contact.first_name,
                           last_name: contact.last_name,
                           business_name: contact.business_name,
-                          website_url: contact.website_url,
+                          website_url: contactDetails(contact).website,
                         })}
                       >
                         <UserPlus className="w-4 h-4 mr-1" />
@@ -1333,46 +1332,10 @@ const AdminInner = () => {
     </div>
   );
 
-  // "Inbound Leads", "Pipeline", and "Prospect Engine" used to be three
-  // separate sidebar items. All three are views over OrangeDoor's OWN
-  // inbound leads (contacts/gap-analysis/pdf-leads/quick-scans), so they
-  // share one hub with an inner mode switch. Prospect Engine used to be a
-  // fourth "Outbound" mode here, but it tracks a client's own cold-outreach
-  // prospects -- a different audience entirely -- so it now has its own
-  // top-level sidebar entry ("Prospecting") instead of living inside Leads.
-  const leadsHubMode: "inbound" | "pipeline" | "scoring" =
-    activeSection === "pipeline" ? "pipeline" :
-    activeSection === "lead-scoring" ? "scoring" :
-    "inbound";
-
-  const renderLeadsHub = () => (
-    <div className="space-y-4">
-      <Tabs
-        value={leadsHubMode}
-        onValueChange={(v) => {
-          if (v === "inbound") setActiveSection("contacts");
-          else if (v === "pipeline") setActiveSection("pipeline");
-          else if (v === "scoring") setActiveSection("lead-scoring");
-        }}
-      >
-        <TabsList>
-          <TabsTrigger value="inbound">Inbound</TabsTrigger>
-          <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
-          <TabsTrigger value="scoring">Scoring</TabsTrigger>
-        </TabsList>
-      </Tabs>
-      {leadsHubMode === "inbound" && renderLeadsSection()}
-      {leadsHubMode === "pipeline" && <PipelineDashboard adminPassword={storedPassword} />}
-      {leadsHubMode === "scoring" && <LeadScoringPanel />}
-    </div>
-  );
-
   const renderActiveSection = () => {
     switch (activeSection) {
       case "automation-center":
         return <AutomationControlCenter adminPassword={storedPassword} />;
-      case "pipeline":
-        return renderLeadsHub();
       case "alerts":
         return <AutomationAlertsPanel />;
       case "wordpress-sites":
@@ -1398,7 +1361,7 @@ const AdminInner = () => {
       case "gap-analysis":
       case "quick-scans":
       case "pdf-leads":
-        return renderLeadsHub();
+        return renderLeadsSection();
       case "emails":
         return <EmailAdminPanel password={storedPassword} />;
       case "templates":
@@ -1436,8 +1399,6 @@ const AdminInner = () => {
         return <GoogleReviewEngine />;
       case "prospect-engine":
         return <ProspectEnginePanel />;
-      case "lead-scoring":
-        return renderLeadsHub();
       case "client-health":
         return <ClientHealthDashboard />;
       case "social-posts":
@@ -1445,7 +1406,7 @@ const AdminInner = () => {
       case "settings":
         return <AdminSettingsPanel adminPassword={storedPassword} />;
       default:
-        return <PipelineDashboard adminPassword={storedPassword} />;
+        return renderLeadsSection();
     }
   };
 
@@ -1471,7 +1432,6 @@ const AdminInner = () => {
       "brand-assets": "Brand Assets",
       settings: "Admin Settings",
       // Legacy titles for backward compatibility
-      pipeline: "Pipeline Dashboard",
       "client-health": "Client Health",
       "automation-center": "Automation Control Center",
       "content-review": "Content Review",
@@ -1483,7 +1443,6 @@ const AdminInner = () => {
       "quick-actions": "Quick Actions",
       "seo-dashboard": "SEO",
       "prospect-engine": "Prospect Engine",
-      "lead-scoring": "AI Lead Scoring",
       "client-analytics": "Client Analytics",
       
       templates: "Email Templates",
@@ -1496,13 +1455,13 @@ const AdminInner = () => {
 
   // Sections that don't require a client selection
   const globalSections: AdminSection[] = [
-    "home", "pipeline", "contacts", "gap-analysis", "pdf-leads", "quick-scans",
+    "home", "contacts", "gap-analysis", "pdf-leads", "quick-scans",
     "emails", "templates", "sequences", "campaigns", "alerts", "wordpress-sites", "ai-spend",
     "task-templates", "settings", "analytics", "feature-guide",
     "clients",
     "quick-actions", "activity-feed",
     "prospect-engine",
-    "lead-scoring", "automation",
+    "automation",
     "automation-center", "client-health",
     "onboarding", "social-posts", "seo-dashboard",
     "review-engine",

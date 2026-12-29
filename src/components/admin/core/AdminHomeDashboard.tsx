@@ -7,7 +7,6 @@ import {
   CheckCircle2, 
   Clock, 
   AlertTriangle, 
-  TrendingUp,
   FileText,
   ArrowRight,
   Activity,
@@ -332,11 +331,7 @@ export function AdminHomeDashboard({
           <CardTitle className="text-base">Quick Actions</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-3 gap-3">
-            <Button variant="outline" className="h-auto py-4 flex-col gap-2" onClick={() => onNavigateToSection("pipeline")}>
-              <TrendingUp className="w-5 h-5" />
-              <span className="text-xs">Pipeline</span>
-            </Button>
+          <div className="grid grid-cols-2 gap-3">
             <Button variant="outline" className="h-auto py-4 flex-col gap-2" onClick={() => onNavigateToSection("contacts")}>
               <Users className="w-5 h-5" />
               <span className="text-xs">Leads</span>

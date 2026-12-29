@@ -59,7 +59,6 @@ export type AdminSection =
   | "brand-assets"
   | "settings"
   // Legacy sections kept for routing compatibility
-  | "pipeline"
   | "client-health"
   | "automation-center"
   | "content-review"
@@ -70,7 +69,6 @@ export type AdminSection =
   | "activity-feed"
   | "feature-guide"
   | "quick-actions"
-  | "lead-scoring"
   | "client-analytics"
   | "pdf-leads"
   | "quick-scans"
@@ -129,7 +127,7 @@ const monitoringItems: NavItem[] = [
 // site's form/quick-scan or downloaded a PDF. Not to be confused with
 // "Prospecting" above, which is a client's own cold-outreach candidates.
 const growthItems: NavItem[] = [
-  { id: "contacts", label: "Our leads", icon: Contact, matchIds: ["gap-analysis", "pdf-leads", "quick-scans", "pipeline", "lead-scoring"] },
+  { id: "contacts", label: "Our leads", icon: Contact, matchIds: ["gap-analysis", "pdf-leads", "quick-scans"] },
 ];
 
 // ADMIN

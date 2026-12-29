@@ -26,7 +26,6 @@ import {
   BookOpen,
   HeartPulse,
   Wand2,
-  Brain,
   List,
   ClipboardCheck,
   FileCheck,
@@ -53,25 +52,6 @@ interface FeatureInfo {
 
 const features: FeatureInfo[] = [
   // Overview
-  {
-    id: "pipeline",
-    name: "Pipeline Dashboard",
-    icon: Activity,
-    category: "overview",
-    description: "Visual overview of your sales pipeline with drag-and-drop lead management across customizable stages.",
-    capabilities: [
-      "Drag-and-drop lead management",
-      "Customizable pipeline stages",
-      "Lead value tracking",
-      "Stage conversion analytics"
-    ],
-    useCases: [
-      "Track leads from initial contact to closed deal",
-      "Identify bottlenecks in your sales process",
-      "Forecast revenue based on pipeline value"
-    ],
-    status: "active"
-  },
   {
     id: "alerts",
     name: "Automation Alerts",
@@ -204,25 +184,6 @@ const features: FeatureInfo[] = [
       "Nurture content leads",
       "Measure lead magnet effectiveness",
       "Build email lists"
-    ],
-    status: "active"
-  },
-  {
-    id: "lead-scoring",
-    name: "AI Lead Scoring",
-    icon: Brain,
-    category: "leads",
-    description: "Automatically score and prioritize leads based on urgency, budget signals, keywords, sentiment, and conversion probability.",
-    capabilities: [
-      "AI-powered scoring algorithm",
-      "Multi-factor analysis",
-      "Priority ranking",
-      "Conversion probability predictions"
-    ],
-    useCases: [
-      "Focus on highest-value prospects",
-      "Prioritize sales team efforts",
-      "Identify hot leads automatically"
     ],
     status: "active"
   },
