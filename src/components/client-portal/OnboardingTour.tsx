@@ -8,7 +8,6 @@ import {
   Activity,
   Bell,
   LayoutDashboard,
-  MessageCircle,
   FileCheck,
   BarChart3,
   HelpCircle
@@ -31,13 +30,6 @@ const tourSteps: TourStep[] = [
     title: "Start Here — Your Onboarding",
     description: "This is where you'll complete your onboarding steps: confirm your business details, check your brand assets, connect your social accounts, and approve your first content. Each step unlocks the next.",
     icon: Activity,
-  },
-  {
-    id: "requests",
-    tab: "requests",
-    title: "Requests",
-    description: "Need something from your marketing team? File a formal request here and track it until it is done.",
-    icon: MessageCircle,
   },
   {
     id: "approvals",

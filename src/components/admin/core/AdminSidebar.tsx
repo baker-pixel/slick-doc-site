@@ -72,7 +72,6 @@ export type AdminSection =
   | "quick-actions"
   | "lead-scoring"
   | "client-analytics"
-  | "client-requests"
   | "pdf-leads"
   | "quick-scans"
   | "templates"

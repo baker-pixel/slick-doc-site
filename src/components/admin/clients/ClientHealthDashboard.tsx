@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Heart, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Clock, MessageCircle, FileCheck, Calendar } from "lucide-react";
+import { Heart, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Clock, FileCheck, Calendar } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
 interface ClientHealth {
@@ -18,7 +18,6 @@ interface ClientHealth {
     taskCompletion: number | null;
   };
   lastActivity: string | null;
-  openRequests: number;
   pendingDeliverables: number;
 }
 
@@ -59,13 +58,6 @@ export default function ClientHealthDashboard() {
             : 30;
           const engagement = Math.max(0, 100 - (daysSinceActivity * 5));
 
-          // Get open requests
-          const { count: openRequests } = await supabase
-            .from("client_requests")
-            .select("*", { count: "exact", head: true })
-            .eq("client_account_id", client.id)
-            .in("status", ["pending", "in_progress"]);
-
           // Get pending deliverables
           const { count: pendingDeliverables } = await supabase
             .from("deliverables")
@@ -90,7 +82,6 @@ export default function ClientHealthDashboard() {
               taskCompletion,
             },
             lastActivity,
-            openRequests: openRequests || 0,
             pendingDeliverables: pendingDeliverables || 0
           };
         })
@@ -228,10 +219,6 @@ export default function ClientHealthDashboard() {
                   </div>
 
                   <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                    <div className="flex items-center gap-1" title="Open Requests">
-                      <MessageCircle className="h-4 w-4" />
-                      <span>{client.openRequests}</span>
-                    </div>
                     <div className="flex items-center gap-1" title="Pending Deliverables">
                       <FileCheck className="h-4 w-4" />
                       <span>{client.pendingDeliverables}</span>
