@@ -5,7 +5,6 @@ import {
   Bot,
   FileCheck,
   BarChart3,
-  MessageCircle,
   Package,
   LogOut,
   Sparkles,
@@ -40,7 +39,6 @@ export type PortalTab =
   | "activity"
   | "notifications"
   | "projects"
-  | "requests"
   | "approvals"
   | "deliverables"
   | "brand"
@@ -87,7 +85,6 @@ interface NavItemDef {
 const myPortalItems: NavItemDef[] = [
   { id: "activity", label: "Home", icon: Activity },
   { id: "projects", label: "Your Agents", icon: Bot },
-  { id: "requests", label: "Requests", icon: MessageCircle },
   { id: "approvals", label: "Approvals", icon: FileCheck, badgeKey: "approvals" },
   { id: "deliverables", label: "Deliverables", icon: Package },
   { id: "calendar", label: "Content Calendar", icon: Calendar },

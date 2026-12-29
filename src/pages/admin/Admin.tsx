@@ -42,7 +42,6 @@ import { QuickActionsPanel } from "@/components/admin/core/QuickActionsPanel";
 import PipelineDashboard from "@/components/admin/sales/PipelineDashboard";
 import AutomationAlertsPanel from "@/components/admin/workflow/AutomationAlertsPanel";
 import { WordPressSitesPanel } from "@/components/admin/workflow/WordPressSitesPanel";
-import ClientRequestsAdminPanel from "@/components/admin/clients/ClientRequestsAdminPanel";
 import BrandAssetsAdminPanel from "@/components/admin/content/BrandAssetsAdminPanel";
 import { ClientAnalyticsAdminPanel } from "@/components/admin/clients/ClientAnalyticsAdminPanel";
 import { ClientInvoicesAdminPanel } from "@/components/admin/clients/ClientInvoicesAdminPanel";
@@ -1416,8 +1415,6 @@ const AdminInner = () => {
         return <ClientAnalyticsAdminPanel clientId={selectedClient?.id} />;
       case "client-invoices":
         return <ClientInvoicesAdminPanel clientId={selectedClient?.id} />;
-      case "client-requests":
-        return <ClientRequestsAdminPanel clientId={selectedClient?.id} />;
       case "brand-assets":
         return <BrandAssetsAdminPanel clientId={selectedClient?.id} />;
       case "deliverables":
@@ -1488,7 +1485,6 @@ const AdminInner = () => {
       "prospect-engine": "Prospect Engine",
       "lead-scoring": "AI Lead Scoring",
       "client-analytics": "Client Analytics",
-      "client-requests": "Client Requests",
       
       templates: "Email Templates",
       sequences: "Email Sequences",

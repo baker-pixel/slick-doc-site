@@ -20,7 +20,6 @@ import ClientProjectsTab from "@/components/client-portal/ClientProjectsTab";
 import ClientContentApprovalTab from "@/components/client-portal/ClientContentApprovalTab";
 import ClientAnalyticsTab from "@/components/client-portal/ClientAnalyticsTab";
 import ClientInvoicesTab from "@/components/client-portal/ClientInvoicesTab";
-import ClientRequestsTab from "@/components/client-portal/ClientRequestsTab";
 import ClientBrandAssetsTab from "@/components/client-portal/ClientBrandAssetsTab";
 import { ClientActivityTab } from "@/components/client-portal/ClientActivityTab";
 import { ClientDeliverablesTab } from "@/components/client-portal/ClientDeliverablesTab";
@@ -54,7 +53,6 @@ const tabTitles: Record<PortalTab, string> = {
   activity: "Home",
   notifications: "Wins & Updates",
   projects: "Your Agents",
-  requests: "Requests",
   approvals: "Content Approvals",
   deliverables: "Deliverables",
   brand: "Brand Assets",
@@ -77,7 +75,6 @@ const tabDescriptions: Record<PortalTab, string> = {
   activity: "See recent activity on your account",
   notifications: "Celebrate your wins and stay updated",
   projects: "Meet the agents working on your marketing",
-  requests: "File a formal request with your marketing team and track it",
   approvals: "Review and approve content",
   deliverables: "Access your completed deliverables",
   brand: "Access your brand assets and guidelines",
@@ -418,7 +415,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
 
   /**
    * Tier-to-feature mapping for soft gating:
-   * Foundation: activity, projects, requests, deliverables,
+   * Foundation: activity, projects, deliverables,
    *             analytics, calendar, notifications, invoices, help,
    *             settings, brand, social, approvals (all three required by onboarding
    *             steps -- "Verify Brand Assets", "Connect Social Accounts", "Approve Your
@@ -466,8 +463,6 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
         return <ClientNotificationsTab clientAccountId={portalUser.client_account_id} />;
       case "projects":
         return <ClientProjectsTab clientAccountId={portalUser.client_account_id} onNavigateToTab={handleTabChange} />;
-      case "requests":
-        return <ClientRequestsTab clientAccountId={portalUser.client_account_id} />;
       case "deliverables":
         return <ClientDeliverablesTab clientAccountId={portalUser.client_account_id} />;
       case "brand":

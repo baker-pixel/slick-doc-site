@@ -6,7 +6,6 @@ import {
   Activity, 
   Bell, 
   LayoutDashboard, 
-  MessageCircle, 
   FileCheck,
   Package,
   FolderOpen,
@@ -34,12 +33,6 @@ const sections = [
     ],
   },
   {
-    title: "Communication",
-    items: [
-      { id: "requests", label: "Requests", icon: MessageCircle, description: "File a formal request with your marketing team and track it" },
-    ],
-  },
-  {
     title: "Content",
     items: [
       { id: "approvals", label: "Approvals", icon: FileCheck, description: "Review and approve content" },
@@ -63,10 +56,6 @@ const faqs = [
   {
     question: "How do I schedule a meeting?",
     answer: "Visit the Meetings section and click 'Request Meeting' to choose a time that works for you.",
-  },
-  {
-    question: "How do I submit a request?",
-    answer: "Go to Requests, click 'New Request', fill out the details, and submit. You'll be notified when it's completed.",
   },
   {
     question: "Where can I find my invoices?",
