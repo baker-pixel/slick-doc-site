@@ -81,6 +81,16 @@ export function usePortalPreferences(userId: string | undefined) {
     applyDensity(prefs.layout_density);
   }, [applyTheme, applyAccentColor, applyDensity]);
 
+  // These styles live on <html>, which outlives the portal. Remove them on the way
+  // out, or the admin panel (after "view as client") keeps the client's look.
+  useEffect(() => () => {
+    const root = document.documentElement;
+    root.classList.remove("dark", "density-compact", "density-comfortable", "density-spacious");
+    for (const name of ["--primary", "--ring", "--sidebar-ring", "--sidebar-primary", "--accent"]) {
+      root.style.removeProperty(name);
+    }
+  }, []);
+
   // Fetch preferences from database
   useEffect(() => {
     if (!userId) {
@@ -88,6 +98,7 @@ export function usePortalPreferences(userId: string | undefined) {
       return;
     }
 
+    let cancelled = false; // a late response must not restyle the page after we've left
     const fetchPreferences = async () => {
       try {
         const { data, error } = await supabase
@@ -96,6 +107,7 @@ export function usePortalPreferences(userId: string | undefined) {
           .eq("user_id", userId)
           .maybeSingle();
 
+        if (cancelled) return;
         if (error && error.code !== "PGRST116") {
           throw error;
         }
@@ -126,13 +138,16 @@ export function usePortalPreferences(userId: string | undefined) {
         }
       } catch (error) {
         console.error("Error fetching preferences:", error);
-        applyPreferences(defaultPreferences);
+        if (!cancelled) applyPreferences(defaultPreferences);
       } finally {
         setLoading(false);
       }
     };
 
     fetchPreferences();
+    return () => {
+      cancelled = true;
+    };
   }, [userId, applyPreferences]);
 
   // Listen for system theme changes
