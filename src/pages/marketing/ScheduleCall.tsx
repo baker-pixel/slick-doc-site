@@ -89,8 +89,7 @@ export default function ScheduleCall() {
         last_name: formData.lastName,
         email: formData.email,
         business_name: formData.businessName,
-        marketing_challenge: `Preferred: ${format(date, "PPP")} at ${time}. Challenge: ${formData.challenge}`,
-        website_url: formData.phone,
+        marketing_challenge: `Preferred: ${format(date, "PPP")} at ${time}. ${formData.phone ? `Phone: ${formData.phone}. ` : ""}Challenge: ${formData.challenge}`,
         status: "strategy_call",
       });
 
