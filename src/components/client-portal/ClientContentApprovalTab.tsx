@@ -207,11 +207,11 @@ export default function ClientContentApprovalTab({ clientAccountId, onTabChange,
       const live: ApprovalLive | undefined = cal
         ? { calStatus: cal.status, scheduledFor: cal.scheduled_for, publishedAt: cal.published_at, metadata: cal.metadata, errorMessage: cal.error_message }
         : undefined;
-      const meta = (cal?.metadata ?? {}) as { image_url?: string; image_skip?: boolean; image_feedback?: string; platform_post_url?: string };
+      const meta = (cal?.metadata ?? {}) as { image_url?: string; image_skip?: boolean; image_feedback?: string; image_required?: boolean; platform_post_url?: string };
       // Only a post that is still awaiting review and is due an image holds the
       // client back; posts that were never meant to have one (image_skip) don't.
       const imagePending = a.status === "pending" && !!cal && !meta.image_url && !meta.image_skip
-        && (!!meta.image_feedback || imageExpected(cal.id, cal.platform ?? a.platform));
+        && (!!meta.image_feedback || !!meta.image_required || imageExpected(cal.id, cal.platform ?? a.platform));
       return {
         id: a.id,
         title: a.title,

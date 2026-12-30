@@ -220,7 +220,7 @@ serve(async (req) => {
     const refsByClient: Record<string, AdRef[]> = {};
 
     for (const slot of slots) {
-      if (!shouldGenerateImage(slot.platform, slot.id)) {
+      if (!slot.metadata?.image_required && !shouldGenerateImage(slot.platform, slot.id)) {
         // Skip stamped permanently so this alternating pick stays stable --
         // otherwise it'd re-enter every future run's candidate pool.
         await supabase

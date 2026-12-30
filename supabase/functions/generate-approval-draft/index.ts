@@ -15,6 +15,47 @@ function json(data: unknown, status = 200) {
   });
 }
 
+// An approval row alone has no image and no calendar date: images and publishing live on a
+// content_calendar slot linked to a generated_content record, so create both, as
+// fill-scheduled-content does for regular posts.
+async function attachPost(
+  supabase: any,
+  p: { approvalId: string; clientId: string; platform: string; title: string; content: string },
+) {
+  const scheduledFor = new Date().toISOString(); // approving publishes right away, as before
+
+  const { data: slot, error: slotErr } = await supabase.from("content_calendar").insert({
+    client_account_id: p.clientId,
+    content_type: "social_post",
+    platform: p.platform,
+    title: p.title,
+    content: p.content,
+    status: "draft",
+    client_approved: false,
+    scheduled_for: scheduledFor,
+    metadata: { source: "generate-approval-draft", ai_draft_generated: true, image_required: true },
+  }).select("id").single();
+  if (slotErr) throw new Error(`content_calendar insert failed: ${slotErr.message}`);
+
+  const { data: record, error: recordErr } = await supabase.from("generated_content").insert({
+    client_id: p.clientId,
+    content_type: "social_post",
+    title: p.title,
+    content: p.content,
+    status: "approved",
+    metadata: { source: "generate-approval-draft", content_calendar_slot_id: slot.id, platform: p.platform, scheduled_for: scheduledFor },
+  }).select("id").single();
+
+  const linkErr = recordErr
+    ?? (await supabase.from("content_calendar").update({ content_id: record.id }).eq("id", slot.id)).error
+    ?? (await supabase.from("content_approvals").update({ content_id: record.id, scheduled_for: scheduledFor }).eq("id", p.approvalId)).error;
+  if (linkErr) {
+    await supabase.from("content_calendar").delete().eq("id", slot.id);
+    if (record) await supabase.from("generated_content").delete().eq("id", record.id);
+    throw new Error(`linking intro post failed: ${linkErr.message}`);
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -30,6 +71,45 @@ serve(async (req) => {
 
     const { client_id, workflow_id, step_id } = await req.json();
     if (!client_id) return json({ error: "client_id required" }, 400);
+
+    // Repair drafts that were saved without a calendar slot (they never got an image).
+    const { data: unlinked, error: unlinkedErr } = await supabase
+      .from("content_approvals")
+      .select("id, platform, title, full_content")
+      .eq("client_account_id", client_id)
+      .eq("status", "pending")
+      .like("title", "Introductory%")
+      .is("content_id", null);
+    if (unlinkedErr) throw new Error(unlinkedErr.message);
+    for (const a of unlinked ?? []) {
+      await attachPost(supabase, { approvalId: a.id, clientId: client_id, platform: a.platform, title: a.title, content: a.full_content });
+    }
+
+    // A client who has already approved a post has done this step: the step only
+    // completed on an approval made while it was unlocked, so earlier ones never counted.
+    const { count: approvedCount, error: countErr } = await supabase
+      .from("content_approvals")
+      .select("id", { count: "exact", head: true })
+      .eq("client_account_id", client_id)
+      .eq("status", "approved");
+    if (countErr) throw new Error(countErr.message);
+    if (approvedCount && step_id) {
+      const { data: step, error: stepErr } = await supabase
+        .from("workflow_steps")
+        .update({ status: "completed", completed_at: new Date().toISOString() })
+        .eq("id", step_id)
+        .eq("status", "pending")
+        .select("step_number")
+        .maybeSingle();
+      if (stepErr) throw new Error(stepErr.message);
+      if (step) {
+        const { error: advanceErr } = await supabase.functions.invoke("advance-workflow", {
+          body: { workflow_id, completed_step_number: step.step_number, client_id },
+        });
+        if (advanceErr) throw new Error(`advance-workflow failed: ${advanceErr.message}`);
+      }
+      return json({ success: true, skipped: true, reason: "already_approved", repaired: unlinked?.length ?? 0 });
+    }
 
     // The introductory post is only drafted for platforms the client has actually
     // connected (client_postforme_accounts.status = connected, the same source
@@ -141,7 +221,7 @@ serve(async (req) => {
       const postPreview = postContent.split("\n")[0].substring(0, 200);
 
       // Insert into content_approvals for client to review
-      const { error: insertErr } = await supabase.from("content_approvals").insert({
+      const { data: approval, error: insertErr } = await supabase.from("content_approvals").insert({
         client_account_id: client_id,
         title: `Introductory ${PLATFORM_LABEL[platform]} Post — ${client.business_name}`,
         content_type: `${platform}_post`,
@@ -151,12 +231,16 @@ serve(async (req) => {
         status: "pending",
         submitted_at: new Date().toISOString(),
         publish_status: "draft",
-      });
+      }).select("id").single();
 
       if (insertErr) {
         console.error("Failed to insert content_approvals:", insertErr.message);
         return json({ error: insertErr.message }, 500);
       }
+      await attachPost(supabase, {
+        approvalId: approval.id, clientId: client_id, platform,
+        title: `Introductory ${PLATFORM_LABEL[platform]} Post — ${client.business_name}`, content: postContent,
+      });
     }
 
     // Log to automation_alerts so admin can see this was generated

@@ -174,7 +174,7 @@ serve(async (req) => {
     for (const c of candidates as any[]) {
       // A client's image feedback always gets a fresh image, even on a post the
       // alternating pick would otherwise leave bare.
-      if (c.metadata?.image_feedback || shouldGenerateImage(c.platform, c.id)) {
+      if (c.metadata?.image_feedback || c.metadata?.image_required || shouldGenerateImage(c.platform, c.id)) {
         imageEligible.push(c);
       } else {
         await supabase
