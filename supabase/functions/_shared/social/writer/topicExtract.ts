@@ -1,4 +1,4 @@
-import { callAIJson, MODELS } from "../ai/ai.ts";
+import { callAIJson, MODELS } from "../../ai/ai.ts";
 
 /**
  * One short topic phrase for a finished post, from the fast model. Best-effort:

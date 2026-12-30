@@ -3,11 +3,11 @@ import { checkPipelineAuth } from "../_shared/core/auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { contentSendKey, isRetryableSendError, sendWithIdempotency } from "../_shared/outreach/idempotentSend.ts";
 import { logActivity } from "../_shared/core/activityLog.ts";
-import { refreshSocialPlanProgress } from "../_shared/social/socialStrategy.ts";
+import { refreshSocialPlanProgress } from "../_shared/social/strategist/socialStrategy.ts";
 import { tierPolicy } from "../_shared/billing/tierPolicy.ts";
 import { logAlert } from "../_shared/client/alerts.ts";
 import { extractEdgeBody } from "../_shared/core/edgeError.ts";
-import { reconcileApprovedContent } from "../_shared/social/approvalReconcile.ts";
+import { reconcileApprovedContent } from "../_shared/social/publisher/approvalReconcile.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

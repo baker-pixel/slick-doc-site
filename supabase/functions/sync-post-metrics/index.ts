@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { errorResponse, handleOptions, jsonResponse } from "../_shared/core/http.ts";
 import { serviceClient } from "../_shared/core/supabase.ts";
 import { checkPipelineAuth } from "../_shared/core/auth.ts";
-import { MAX_BACKFILL_AGE_MS, needsRefresh, normalizeMetrics, pickFeedPost, pickResult } from "../_shared/social/pfmMetrics.ts";
+import { MAX_BACKFILL_AGE_MS, needsRefresh, normalizeMetrics, pickFeedPost, pickResult } from "../_shared/social/analyst/pfmMetrics.ts";
 
 // Pulls performance numbers for published posts from Post for Me and stores
 // them in post_metrics, where the Social steward (and anything else) reads them.

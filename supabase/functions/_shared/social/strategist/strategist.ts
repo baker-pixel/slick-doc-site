@@ -8,8 +8,8 @@
 //     it is only a recommendation: the strategist never writes a channel split (see socialBrief.ts);
 //   - the wording of each channel's role, themes and format is written by a model
 //     (writeStrategistBrief) and then checked: it may not state a figure that is not in the evidence.
-import { callAIJson, MODELS } from "../ai/ai.ts";
-import { playbook } from "../playbooks/index.ts";
+import { callAIJson, MODELS } from "../../ai/ai.ts";
+import { playbook } from "../../playbooks/index.ts";
 
 export const PLATFORM_LABEL: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", twitter: "X" };
 

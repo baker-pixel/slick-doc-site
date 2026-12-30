@@ -1,7 +1,7 @@
 // Rules for a client changing a post they already approved (edit the caption,
 // drop the image, move the date, or publish it now). Pure so the limits are
 // unit-tested; the client-update-post function applies them.
-import { isUsableCaption } from "./captionGate.ts";
+import { isUsableCaption } from "../writer/captionGate.ts";
 
 // Only direct-to-platform social posts. Email/blog calendar rows have their own
 // flows and recipients, so a client can't reshape them from here.

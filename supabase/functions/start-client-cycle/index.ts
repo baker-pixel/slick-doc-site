@@ -6,8 +6,8 @@ import { logAlert } from "../_shared/client/alerts.ts";
 import { tierPolicy } from "../_shared/billing/tierPolicy.ts";
 import { hasBusinessContext } from "../_shared/client/businessContext.ts";
 import { refineClientContext } from "../_shared/client/contextRefine.ts";
-import { upsertSocialStrategy } from "../_shared/social/socialStrategy.ts";
-import { buildSocialBrief } from "../_shared/social/socialBrief.ts";
+import { upsertSocialStrategy } from "../_shared/social/strategist/socialStrategy.ts";
+import { buildSocialBrief } from "../_shared/social/strategist/socialBrief.ts";
 import { clientIdsWithMailbox } from "../_shared/outreach/outreachMailbox.ts";
 import { ensureClientICP, nextDiscoveryFocus, previousDiscoveryFocuses } from "../_shared/outreach/icp.ts";
 import { recordOutcome } from "../_shared/client/outcomes.ts";
@@ -18,7 +18,7 @@ import { claimLines, claimsFromFeedback, claimsFromVerdicts, recordCycleClaims }
 import { usableClaims } from "../_shared/client/claims.ts";
 import { syncProfileClaims } from "../_shared/client/profileClaims.ts";
 import { sendFirstCycleReadyEmail } from "../_shared/client/cycleEmail.ts";
-import { collectRecentTopics } from "../_shared/social/topicLedger.ts";
+import { collectRecentTopics } from "../_shared/social/strategist/topicLedger.ts";
 import {
   closeCycle,
   isRetryableSkip,

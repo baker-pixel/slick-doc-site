@@ -4,7 +4,7 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { pipelineOnly } from "../outreach/campaignBoundary.ts";
-import { collectRecentTopics, findRepeatedTopics } from "../social/topicLedger.ts";
+import { collectRecentTopics, findRepeatedTopics } from "../social/strategist/topicLedger.ts";
 import { readWindowMetrics } from "./goalMetrics.ts";
 import { computeDelivery, computeGoalProgress, type Commitment } from "./cyclePlan.ts";
 

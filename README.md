@@ -74,7 +74,7 @@ Model: `gpt-image-2`. Sizes: Instagram 1024x1280 (4:5), Facebook, LinkedIn and X
 
 ### Two image styles
 
-**Plain photo** (default). `social/image/creativeImagePrompt.ts` picks a photographic style, writes a scene
+**Plain photo** (default). `social/designer/creativeImagePrompt.ts` picks a photographic style, writes a scene
 from the caption and the client's context profile, and avoids repeating the client's recent
 images (`loadRecentImageLedger`). No words are drawn in the image.
 
@@ -85,9 +85,9 @@ It is on when the client's `context_profile` has both `image_branding: true` and
 `ad_template: true`, and the client has confirmed brand colours. If anything in the ad
 path fails, the post falls back to the plain-photo style.
 
-Steps for one ad image (`social/image/adCreative.ts`, `social/image/brandDesign.ts`):
+Steps for one ad image (`social/designer/adCreative.ts`, `social/designer/brandDesign.ts`):
 
-1. **Brand DNA** (`social/image/brandDna.ts`): reads the client's confirmed `brand_assets` rows: colours
+1. **Brand DNA** (`social/designer/brandDna.ts`): reads the client's confirmed `brand_assets` rows: colours
    (`color`), fonts (`font`), logo (`logo`), tone and tagline (`brand_voice`). Unconfirmed
    rows are ignored.
 2. **Headline** (`writeHeadline`, playbook `post-image-headline`): 2 to 9 words that carry the
@@ -183,7 +183,7 @@ only written in a playbook, because a prompt can be ignored.
 
 ### Social strategist
 
-The step in the cycle loop that acts on the cycle review. Code in `_shared/social/strategist.ts` and
+The step in the cycle loop that acts on the cycle review. Code in `_shared/social/strategist/strategist.ts` and
 `socialBrief.ts`; the cycle step is `social_brief` in `start-client-cycle`; `build-social-brief` runs it on demand.
 
 **One loop, one review, one output.** A cycle is reviewed once, by `runCycleReview`

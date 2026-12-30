@@ -6,7 +6,7 @@
 // pages_read_engagement, pages_manage_metadata, ... permission(s) must be granted before
 // impersonating a user's page."
 
-import { notifyClientBlocked } from "../client/clientAlerts.ts";
+import { notifyClientBlocked } from "../../client/clientAlerts.ts";
 
 // Platform wording that means "the grant is gone or too narrow; the client has to authorise again".
 // Deliberately specific: generic failures ("Invalid Request", a 5xx, a rate limit) must NOT match,

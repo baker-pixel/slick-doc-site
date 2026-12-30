@@ -3,16 +3,16 @@ import { cleanGeneratedText } from "../_shared/core/textSanitize.ts";
 import { stripInDepthLabel } from "../_shared/seo/frontLoaded.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkAdminAuth, isServiceRequest } from "../_shared/core/auth.ts";
-import { shouldGenerateImage } from "../_shared/social/image/socialImagePrompt.ts";
-import { buildCreativeImagePrompt, loadRecentImageLedger } from "../_shared/social/image/creativeImagePrompt.ts";
-import { withBrandDesign } from "../_shared/social/image/brandDesign.ts";
+import { shouldGenerateImage } from "../_shared/social/designer/socialImagePrompt.ts";
+import { buildCreativeImagePrompt, loadRecentImageLedger } from "../_shared/social/designer/creativeImagePrompt.ts";
+import { withBrandDesign } from "../_shared/social/designer/brandDesign.ts";
 import { getClientBrandKit } from "../_shared/client/brandKit.ts";
 import { logActivity } from "../_shared/core/activityLog.ts";
-import { refreshSocialPlanProgress } from "../_shared/social/socialStrategy.ts";
+import { refreshSocialPlanProgress } from "../_shared/social/strategist/socialStrategy.ts";
 import { tierPolicy } from "../_shared/billing/tierPolicy.ts";
 import { notifyClientBlocked } from "../_shared/client/clientAlerts.ts";
-import { flagNeedsReauth, isReconnectError } from "../_shared/social/pfmReauth.ts";
-import { claimForPublish } from "../_shared/social/publishClaim.ts";
+import { flagNeedsReauth, isReconnectError } from "../_shared/social/publisher/pfmReauth.ts";
+import { claimForPublish } from "../_shared/social/publisher/publishClaim.ts";
 
 function platformLabel(platform: string): string {
   return platform.charAt(0).toUpperCase() + platform.slice(1);

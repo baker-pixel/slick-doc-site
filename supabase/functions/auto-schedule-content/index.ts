@@ -4,8 +4,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { tierPolicy } from "../_shared/billing/tierPolicy.ts";
 import { filterEngagedClients } from "../_shared/client/engagedClients.ts";
 import { hasBusinessContext } from "../_shared/client/businessContext.ts";
-import { isBudgetCapped, trimToBudget, windowBudget } from "../_shared/social/socialBudget.ts";
-import { allocateCounts, earliestNewSlot, planDrift, remainingSlots, windowQuota } from "../_shared/social/channelPlan.ts";
+import { isBudgetCapped, trimToBudget, windowBudget } from "../_shared/social/strategist/socialBudget.ts";
+import { allocateCounts, earliestNewSlot, planDrift, remainingSlots, windowQuota } from "../_shared/social/strategist/channelPlan.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
