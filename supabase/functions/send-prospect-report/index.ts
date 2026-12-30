@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { recommendTier, tierLabel } from "../_shared/billing/systemTier.ts";
 import { emailLogo } from "../_shared/client/brandEmail.ts";
+import { buildEvidence, READINESS_COLUMNS, readinessChecks, topPriorities, type ReadinessRow } from "../_shared/seo/reportEvidence.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -27,6 +28,7 @@ interface AnalysisSnapshot {
   summary?: string;
   detectedStrengths?: string[];
   detectedGaps?: string[];
+  measurement?: Parameters<typeof buildEvidence>[0];
 }
 
 interface ProspectData {
@@ -69,7 +71,7 @@ const LOCKED_SYSTEM_CATEGORIES = [
 // web report and the manual "Download PDF" button use (api/render-report-pdf.ts),
 // instead of the old hand-drawn pdf-lib PDF that had its own divergent layout/colors. ---
 
-async function renderProspectPdf(prospect: ProspectData, aiReadinessScore?: number): Promise<Uint8Array> {
+async function renderProspectPdf(prospect: ProspectData, readiness?: ReadinessRow | null): Promise<Uint8Array> {
   const domain = prospect.website_url?.replace(/^https?:\/\//, "").replace(/\/$/, "") || "";
   const snapshot = prospect.analysis_snapshot;
 
@@ -93,14 +95,16 @@ async function renderProspectPdf(prospect: ProspectData, aiReadinessScore?: numb
           reportDate: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
           overallScore,
           executiveSummary: snapshot.summary,
-          biggestOpportunity: snapshot.quickWins?.[0]?.title,
+          evidence: buildEvidence(snapshot.measurement),
           categoryScores: [
             ...scored,
             ...LOCKED_SYSTEM_CATEGORIES.map((c) => ({ label: c.label, score: 0, status: "Critical" as const, locked: true, lockedReason: c.reason })),
           ],
           strengths: (snapshot.detectedStrengths?.length ? snapshot.detectedStrengths : snapshot.seo.findings).slice(0, 4),
           gaps: gaps.slice(0, 4),
-          actions: (snapshot.quickWins ?? []).map((w) => ({ title: w.title, description: w.description, tag: "Quick Win" as const })),
+          actions: topPriorities(snapshot.measurement).length
+            ? topPriorities(snapshot.measurement)
+            : (snapshot.quickWins ?? []).slice(0, 3).map((w) => ({ title: w.title, description: w.description, tag: "Quick Win" as const })),
         };
       })()
     : {
@@ -119,7 +123,11 @@ async function renderProspectPdf(prospect: ProspectData, aiReadinessScore?: numb
   const res = await fetch(`${APP_URL}/api/render-report-pdf`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...reportData, aiReadinessScore }),
+    body: JSON.stringify({
+      ...reportData,
+      aiReadinessScore: readiness?.total_score,
+      readinessChecks: readiness ? readinessChecks(readiness) : undefined,
+    }),
   });
   if (!res.ok) {
     throw new Error(`render-report-pdf failed: ${res.status} ${await res.text()}`);
@@ -267,10 +275,10 @@ serve(async (req) => {
 
     const { data: readiness } = await supabase
       .from("ai_readiness_scores")
-      .select("total_score")
+      .select(READINESS_COLUMNS)
       .eq("prospect_id", prospectId)
       .maybeSingle();
-    const pdfBytes = await renderProspectPdf(prospect as ProspectData, readiness?.total_score);
+    const pdfBytes = await renderProspectPdf(prospect as ProspectData, readiness as ReadinessRow | null);
     const pdfBase64 = uint8ToBase64(pdfBytes);
     console.log(`PDF rendered: ${pdfBytes.length} bytes`);
 

@@ -25,6 +25,7 @@ interface LoadedReport {
   createdAt: string;
   analysis: AnalysisResult;
   aiReadinessScore: number | null;
+  aiReadiness: import("../../../supabase/functions/_shared/seo/reportEvidence").ReadinessRow | null;
   followUp: FollowUpScores | null;
 }
 
@@ -84,6 +85,7 @@ export default function QuickReport() {
         month: "long",
         day: "numeric",
       }),
+      aiReadiness: report.aiReadiness,
       aiReadinessScore: report.aiReadinessScore ?? undefined,
       followUp: report.followUp,
     });

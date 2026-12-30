@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, handleOptions, jsonResponse } from "../_shared/core/http.ts";
+import { READINESS_COLUMNS } from "../_shared/seo/reportEvidence.ts";
 
 // Public lookup for the online Quick Analysis report (/quick-report/:token).
 // Returns only what the report page renders -- never the prospect's email,
@@ -35,7 +36,7 @@ serve(async (req) => {
 
     const { data: readiness } = await supabase
       .from("ai_readiness_scores")
-      .select("total_score")
+      .select(READINESS_COLUMNS)
       .eq("prospect_id", prospect.id)
       .maybeSingle();
 
@@ -47,6 +48,7 @@ serve(async (req) => {
         createdAt: prospect.created_at,
         analysis: prospect.analysis_snapshot,
         aiReadinessScore: readiness?.total_score ?? null,
+        aiReadiness: readiness ?? null,
         followUp: prospect.followup_scores ?? null,
       },
     });

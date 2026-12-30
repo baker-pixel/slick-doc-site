@@ -20,6 +20,8 @@ export interface MeasuredCheck {
   /** Pages (of those checked) the problem was found on. */
   pages: number;
   evidence: unknown;
+  /** Plain-language explanation, shown in the report. */
+  plain?: string;
 }
 
 export interface SearchTechnicalResult {
@@ -50,7 +52,7 @@ export function scoreSearchAndTechnical(pages: PageSignals[]): SearchTechnicalRe
     if (f.severity === "good") continue;
     const cur = byCheck.get(f.check_id);
     if (cur) cur.pages += 1;
-    else byCheck.set(f.check_id, { check_id: f.check_id, title: f.title, severity: f.severity, pages: 1, evidence: f.evidence.value });
+    else byCheck.set(f.check_id, { check_id: f.check_id, title: f.title, severity: f.severity, pages: 1, evidence: f.evidence.value, plain: f.plain_english });
   }
   const checks = [...byCheck.values()].sort((a, b) => (b.severity === "critical" ? 1 : 0) - (a.severity === "critical" ? 1 : 0) || b.pages - a.pages);
 

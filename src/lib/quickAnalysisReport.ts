@@ -1,6 +1,7 @@
 import { scoreToStatus, mapPriority, type ReportData } from "@/components/report/ReportConfig";
 import { dedupeActions } from "./dedupeActions";
 import type { FollowUpScores } from "@/lib/followUp";
+import { buildEvidence, readinessChecks, topPriorities, type ReadinessRow } from "../../supabase/functions/_shared/seo/reportEvidence";
 
 // One definition of how a Quick Analysis scan becomes a report, shared by the
 // on-screen result (QuickAnalysis.tsx) and the shareable online report
@@ -38,6 +39,8 @@ export interface AnalysisResult {
   /** Ground-truth (parsed, not LLM-guessed) present/missing tags — use these for strengths/gaps, never raw findings. */
   detectedStrengths?: string[];
   detectedGaps?: string[];
+  /** What the scan measured (absent on scans from before it was recorded). */
+  measurement?: Parameters<typeof buildEvidence>[0];
 }
 
 // The two SYSTEM categories a URL-only scan can't honestly assess (no page
@@ -118,19 +121,23 @@ export const computeOverallScore = (scored: { score: number }[]) =>
 
 export function buildReportData(
   r: AnalysisResult,
-  meta: { businessName: string; domain: string; reportDate: string; aiReadinessScore?: number; followUp?: Pick<FollowUpScores, "S2" | "T"> | null },
+  meta: { businessName: string; domain: string; reportDate: string; aiReadiness?: ReadinessRow | null; aiReadinessScore?: number; followUp?: Pick<FollowUpScores, "S2" | "T"> | null },
 ): ReportData {
   const categories = buildCategoryScores(r, meta.followUp);
+  // Three priorities from what was measured; older scans fall back to the AI's list.
+  const priorities = topPriorities(r.measurement);
   return {
     businessName: meta.businessName,
     clientDomain: meta.domain,
     reportDate: meta.reportDate,
     overallScore: computeOverallScore(categories.scored),
-    aiReadinessScore: meta.aiReadinessScore,
+    aiReadinessScore: meta.aiReadiness?.total_score ?? meta.aiReadinessScore,
+    readinessChecks: meta.aiReadiness ? readinessChecks(meta.aiReadiness) : undefined,
+    evidence: buildEvidence(r.measurement),
     executiveSummary: r.summary,
     categoryScores: categories.all,
     strengths: buildStrengths(r),
     gaps: buildGaps(r),
-    actions: buildActions(r),
+    actions: priorities.length ? priorities : buildActions(r).slice(0, 3),
   };
 }

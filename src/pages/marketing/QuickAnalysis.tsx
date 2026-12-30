@@ -26,6 +26,7 @@ import {
   getTierColor,
   getTierLabel,
 } from "@/lib/quickAnalysisReport";
+import { READINESS_COLUMNS, type ReadinessRow } from "../../../supabase/functions/_shared/seo/reportEvidence";
 import { ReportView } from "@/components/report/ReportView";
 import { FollowUpCard } from "@/components/quick-analysis/FollowUpCard";
 import type { FollowUpScores } from "@/lib/followUp";
@@ -60,7 +61,7 @@ const QuickAnalysis = () => {
   const [reportToken, setReportToken] = useState<string | null>(null);
   // Set once the visitor answers the optional follow-up questions; unlocks the last two categories.
   const [followUp, setFollowUp] = useState<FollowUpScores | null>(null);
-  const [aiReadinessScore, setAiReadinessScore] = useState<number | undefined>(undefined);
+  const [aiReadiness, setAiReadiness] = useState<ReadinessRow | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const { toast } = useToast();
 
@@ -131,11 +132,11 @@ const QuickAnalysis = () => {
         // The report email is sent server-side by analyze-website.
         supabase
           .from("ai_readiness_scores")
-          .select("total_score")
+          .select(READINESS_COLUMNS)
           .eq("prospect_id", pId)
           .maybeSingle()
           .then(({ data: readiness }) => {
-            if (readiness) setAiReadinessScore(readiness.total_score);
+            if (readiness) setAiReadiness(readiness as unknown as ReadinessRow);
           });
       }
 
@@ -161,7 +162,7 @@ const QuickAnalysis = () => {
         businessName: validatedUrl.replace(/^https?:\/\//, "").replace(/\/$/, ""),
         domain: validatedUrl.replace(/^https?:\/\//, "").replace(/\/$/, ""),
         reportDate: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
-        aiReadinessScore,
+        aiReadiness,
         followUp,
       })
     : null;

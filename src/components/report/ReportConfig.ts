@@ -7,6 +7,10 @@ export interface ReportData {
   overallScore: number;
   /** Free-tier heuristic score from ai_readiness_scores.total_score -- undefined while still loading, not yet computed. */
   aiReadinessScore?: number;
+  /** Pass/fail breakdown behind aiReadinessScore. */
+  readinessChecks?: { label: string; ok: boolean }[];
+  /** Measured problems behind the scores (Quick Analysis). */
+  evidence?: import("../../../supabase/functions/_shared/seo/reportEvidence").Evidence;
   executiveSummary?: string;
   biggestOpportunity?: string;
   categoryScores: {

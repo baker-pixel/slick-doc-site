@@ -1,5 +1,6 @@
 import { CoverSection } from "./CoverSection";
-import { ScoreTrajectorySection } from "./ScoreTrajectorySection";
+import { ScoreSummarySection } from "./ScoreSummarySection";
+import { FindingsSection } from "./FindingsSection";
 import { ExecutiveSummarySection } from "./ExecutiveSummarySection";
 import { CategoryScoresSection } from "./CategoryScoresSection";
 import { StrengthsGapsSection } from "./StrengthsGapsSection";
@@ -41,11 +42,11 @@ export function ReportView({ data, printMode = false, hideFooterCta = false }: R
         overallScore={data.overallScore}
       />
 
-      <ScoreTrajectorySection
+      <ScoreSummarySection
         currentScore={data.overallScore}
         aiReadinessScore={data.aiReadinessScore}
+        readinessChecks={data.readinessChecks}
         weakestPillar={weakestPillar}
-        milestones={data.actions.map((a) => a.title)}
       />
 
       {data.executiveSummary && (
@@ -58,6 +59,8 @@ export function ReportView({ data, printMode = false, hideFooterCta = false }: R
       )}
 
       {data.categoryScores.length > 0 && <CategoryScoresSection scores={data.categoryScores} />}
+
+      {data.evidence && <FindingsSection evidence={data.evidence} />}
 
       {(data.strengths.length > 0 || data.gaps.length > 0) && (
         <StrengthsGapsSection strengths={data.strengths} gaps={data.gaps} />
