@@ -199,6 +199,7 @@ export function SmtpSenderSection({ clientAccountId, onConnectionChange }: { cli
         variant: "destructive",
       });
     } finally {
+      await fetchSmtpToken(); // the test updates verified / paused state
       setTestingSmtp(false);
     }
   };
@@ -245,7 +246,11 @@ export function SmtpSenderSection({ clientAccountId, onConnectionChange }: { cli
                   </div>
                   <div>
                     <CardTitle className="text-base">SMTP Email Sender</CardTitle>
-                    {smtpToken && meta.verified === true ? (
+                    {smtpToken && meta.paused_at ? (
+                      <Badge variant="outline" className="mt-1 text-xs bg-destructive/10 text-destructive border-destructive/20 gap-1">
+                        <AlertTriangle className="h-3 w-3" /> Sending paused: password rejected
+                      </Badge>
+                    ) : smtpToken && meta.verified === true ? (
                       <Badge variant="outline" className="mt-1 text-xs bg-green-500/10 text-green-600 border-green-500/20 gap-1">
                         <CheckCircle2 className="h-3 w-3" /> Connected & verified
                       </Badge>

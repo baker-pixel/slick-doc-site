@@ -4,6 +4,7 @@ import { logActivity } from "../_shared/core/activityLog.ts";
 import { sendViaClientEmail, getClientSmtpSender, isResonantSender } from "../_shared/client/clientEmailSend.ts";
 import { checkPipelineAuth } from "../_shared/core/auth.ts";
 import { decideProspectGate, repairPreferencesLinks } from "../_shared/outreach/outreachEmail.ts";
+import { clearAuthFailures, isMailboxAuthError, recordAuthFailure } from "../_shared/outreach/mailboxHealth.ts";
 import { tierPolicy } from "../_shared/billing/tierPolicy.ts";
 import { deterministicUuid, queueSendKey, sendWithIdempotency } from "../_shared/outreach/idempotentSend.ts";
 
@@ -398,10 +399,20 @@ const handler = async (req: Request): Promise<Response> => {
     // can be resurrected blindly.
     await reapStaleClaims();
 
+    // Clients whose mailbox is rejecting its login. Their rows are left out of the
+    // query, so a large held backlog cannot fill the batch and starve other clients.
+    const { data: pausedRows, error: pausedError } = await supabase
+      .from("client_oauth_tokens")
+      .select("client_id")
+      .eq("platform", "smtp")
+      .not("token_metadata->>paused_at", "is", null);
+    if (pausedError) throw pausedError;
+    const pausedMailboxes = new Set<string>((pausedRows || []).map((r: any) => r.client_id));
+
     // Get pending emails that are due, oldest first so a step never overtakes
     // an earlier one. Fetch more than we will send: held rows (paused client /
     // paused prospect) stay pending and must not starve everything behind them.
-    const { data: pendingEmails, error: fetchError } = await supabase
+    let dueQuery = supabase
       .from("email_queue")
       .select("*")
       .eq("status", "pending")
@@ -410,6 +421,10 @@ const handler = async (req: Request): Promise<Response> => {
       .or(`hold_until.is.null,hold_until.lte.${new Date().toISOString()}`)
       .order("scheduled_for", { ascending: true })
       .limit(200);
+    if (pausedMailboxes.size) {
+      dueQuery = dueQuery.or(`metadata->>client_id.is.null,metadata->>client_id.not.in.(${[...pausedMailboxes].join(",")})`);
+    }
+    const { data: pendingEmails, error: fetchError } = await dueQuery;
 
     if (fetchError) {
       console.error("Error fetching pending emails:", fetchError);
@@ -439,9 +454,12 @@ const handler = async (req: Request): Promise<Response> => {
     // Lead outreach must NEVER go out from the shared sender. Only clients with
     // a saved SMTP mailbox may send; everyone else's outreach rows are held.
     const { data: smtpRows } = dueClientIds.length
-      ? await supabase.from("client_oauth_tokens").select("client_id").eq("platform", "smtp").in("client_id", dueClientIds)
+      ? await supabase.from("client_oauth_tokens").select("client_id, token_metadata").eq("platform", "smtp").in("client_id", dueClientIds)
       : { data: [] };
     const smtpClientIds = new Set((smtpRows || []).map((r: any) => r.client_id));
+    const failingMailboxes = new Set((smtpRows || []).filter((r: any) => r.token_metadata?.auth_failures).map((r: any) => r.client_id));
+    // Prospects whose later steps were just pushed back; their in-memory rows are stale.
+    const shiftedProspects = new Set<string>();
 
     // Live status of every prospect these steps belong to (one query).
     const dueProspectIds = [...new Set(
@@ -513,10 +531,19 @@ const handler = async (req: Request): Promise<Response> => {
         continue;
       }
 
+      if (emailClientId && pausedMailboxes.has(emailClientId)) {
+        results.push({ id: email.id, status: "skipped", reason: "mailbox_paused" });
+        continue;
+      }
+
       // Prospect gate (outreach steps only).
       const gateMeta = email.metadata as Record<string, unknown> | null;
       const gateProspectId = typeof gateMeta?.prospect_id === "string" ? gateMeta.prospect_id : null;
       if (gateProspectId) {
+        if (shiftedProspects.has(gateProspectId)) {
+          results.push({ id: email.id, status: "skipped", reason: "follows_late_step" });
+          continue;
+        }
         if (prospectLookupFailed) {
           results.push({ id: email.id, status: "skipped", reason: "prospect_lookup_failed" });
           continue;
@@ -727,6 +754,28 @@ const handler = async (req: Request): Promise<Response> => {
           .eq("status", "processing");
         if (queueUpdErr) console.error(`email_queue update failed after a successful send (queue ${email.id}):`, queueUpdErr.message);
 
+        if (emailClientId && failingMailboxes.delete(emailClientId)) await clearAuthFailures(supabase, emailClientId);
+
+        // A step that went out more than a day late (held mailbox, paused campaign,
+        // send cap) pushes the lead's later steps back by the same amount, so they
+        // don't all arrive together.
+        const lateMs = Date.now() - new Date(email.scheduled_for).getTime();
+        if (gateProspectId && lateMs > 24 * 60 * 60 * 1000) {
+          shiftedProspects.add(gateProspectId);
+          const { data: later, error: laterErr } = await supabase
+            .from("email_queue")
+            .select("id, scheduled_for")
+            .eq("status", "pending")
+            .eq("metadata->>prospect_id", gateProspectId);
+          if (laterErr) console.error(`Could not push back later steps for prospect ${gateProspectId}:`, laterErr.message);
+          for (const row of later ?? []) {
+            const { error } = await supabase.from("email_queue")
+              .update({ scheduled_for: new Date(new Date(row.scheduled_for).getTime() + lateMs).toISOString() })
+              .eq("id", row.id).eq("status", "pending");
+            if (error) console.error(`Could not push back queued step ${row.id}:`, error.message);
+          }
+        }
+
         // Prospect-outreach sequence steps carry prospect_id/drip_step in
         // metadata (set by run-prospect-drip at enrollment time) -- this is
         // the one place that knows a step actually sent, so it's the right
@@ -763,6 +812,34 @@ const handler = async (req: Request): Promise<Response> => {
         results.push({ id: email.id, status: "sent" });
       } catch (emailError: any) {
         console.error(`Error sending email ${email.id}:`, emailError);
+
+        // A rejected login is the mailbox's fault, not this email's: keep the email
+        // queued without using up a retry.
+        if (emailClientId && isMailboxAuthError(emailError.message)) {
+          if (sendLogId) await supabase.from("email_logs").delete().eq("id", sendLogId).eq("status", "sending");
+          await supabase.from("email_queue").update({
+            status: "pending",
+            scheduled_for: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+            error_message: `Held, mailbox rejected the login: ${emailError.message}`,
+          }).eq("id", email.id).eq("status", "processing");
+          failingMailboxes.add(emailClientId);
+          const { paused, justPaused } = await recordAuthFailure(supabase, emailClientId, emailError.message);
+          if (paused) pausedMailboxes.add(emailClientId);
+          if (justPaused) {
+            const name = clientById.get(emailClientId)?.business_name ?? emailClientId;
+            const { error: alertErr } = await supabase.from("automation_alerts").insert({
+              alert_type: "email_failure",
+              severity: "high",
+              title: `Outreach paused for ${name}: mailbox login rejected`,
+              message: `${name}'s mailbox rejected the saved username or password. Queued outreach is held until they save a new app password or a test send succeeds. ${emailError.message}`,
+              source: "process-email-queue",
+              source_id: emailClientId,
+            });
+            if (alertErr) console.error("Could not raise the mailbox-paused alert:", alertErr.message);
+          }
+          results.push({ id: email.id, status: "held", reason: "mailbox_auth_failed" });
+          continue;
+        }
 
         const retryCount = ((email.metadata as any)?.retry_count || 0) + 1;
         const maxRetries = 3;
