@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useSeo } from "@/hooks/useSeo";
 import { useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
@@ -102,6 +103,8 @@ export default function Signup() {
         toast.error(friendlyEdgeMessage(errMsg));
         return;
       }
+
+      track("sign_up", { tier: formData.tier });
 
       // Payment replaces manual approval: send them straight to Stripe.
       if (data?.checkout_url) {

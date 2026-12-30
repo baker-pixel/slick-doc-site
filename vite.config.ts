@@ -22,8 +22,6 @@ export default defineConfig({
           "vendor-ui": ["framer-motion", "lucide-react"],
           "vendor-supabase": ["@supabase/supabase-js"],
           "vendor-query": ["@tanstack/react-query"],
-          "vendor-pdf": ["jspdf", "jspdf-autotable"],
-          "vendor-charts": ["recharts"],
         },
       },
     },

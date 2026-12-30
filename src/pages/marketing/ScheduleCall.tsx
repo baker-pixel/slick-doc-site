@@ -1,3 +1,5 @@
+import { BOOKING_URL } from "@/lib/booking";
+import { track } from "@/lib/analytics";
 import { useSeo } from "@/hooks/useSeo";
 import { useState } from "react";
 import { motion } from "framer-motion";
@@ -112,6 +114,7 @@ export default function ScheduleCall() {
         console.error("Failed to send confirmation email:", emailError);
       }
 
+      track("schedule_request");
       setIsSubmitted(true);
       toast({
         title: "Request submitted!",
@@ -217,15 +220,6 @@ export default function ScheduleCall() {
                 ))}
               </div>
 
-              <div className="p-6 bg-secondary/50 rounded-xl border border-border">
-                <p className="text-sm text-muted-foreground italic">
-                  "The strategy call gave us clarity on exactly where to focus.
-                  Within 3 months, our leads doubled."
-                </p>
-                <p className="text-sm font-medium text-foreground mt-3">
-                  — Local Business Owner, Knoxville
-                </p>
-              </div>
             </motion.div>
 
             {/* Right Column - Form */}
@@ -235,8 +229,14 @@ export default function ScheduleCall() {
               transition={{ duration: 0.5, delay: 0.2 }}
             >
               <div className="bg-card border border-border rounded-2xl p-5 sm:p-8 shadow-lg">
-                <h2 className="text-xl font-semibold text-foreground mb-6">
-                  Pick a Time That Works
+                <Button asChild size="lg" className="w-full bg-cta hover:bg-cta-hover text-white">
+                  <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer">
+                    <Calendar className="mr-2" size={18} />
+                    Book on Calendly
+                  </a>
+                </Button>
+                <h2 className="text-xl font-semibold text-foreground mt-6 mb-6">
+                  Or Request a Time
                 </h2>
 
                 <form onSubmit={handleSubmit} className="space-y-5">

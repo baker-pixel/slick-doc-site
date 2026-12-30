@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -465,6 +466,7 @@ export function useGapAnalysis({ resumeToken, prefillEmail, totalSteps }: UseGap
       setSubmissionId(insertedData?.id || null);
       setSubmissionResumeToken(insertedData?.resume_token || null);
       setIsComplete(true);
+      track("generate_lead", { form: "gap_analysis" });
 
       // Tie this submission back to an existing client_accounts row (context_profile +
       // intake_completed_at). Must run server-side: the marketing site has no client

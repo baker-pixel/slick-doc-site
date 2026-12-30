@@ -1,3 +1,4 @@
+import { Instagram } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { BrandLogo } from "@/components/BrandLogo";
 
@@ -18,6 +19,14 @@ export function Footer() {
               East Tennessee&apos;s digital marketing consultancy built for small
               businesses. Predictable growth through our proven 6-Step SYSTEM.
             </p>
+            <a
+              href="https://www.instagram.com/orangedoormrk"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-flex items-center gap-2 text-cream/70 hover:text-primary transition-colors"
+            >
+              <Instagram size={18} /> Instagram
+            </a>
           </div>
 
           {/* Quick Links */}

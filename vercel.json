@@ -1,16 +1,48 @@
 {
   "redirects": [
-    { "source": "/gap-call", "destination": "https://calendly.com/baker-orangedoormarketing/meet-baker", "permanent": false },
-    { "source": "/gap-call/:path*", "destination": "https://calendly.com/baker-orangedoormarketing/meet-baker", "permanent": false }
+    {
+      "source": "/gap-call",
+      "destination": "https://calendly.com/baker-orangedoormarketing/meet-baker",
+      "permanent": false
+    },
+    {
+      "source": "/gap-call/:path*",
+      "destination": "https://calendly.com/baker-orangedoormarketing/meet-baker",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(about|system|pricing|schedule|gap-analysis|quick-analysis|portfolio|signup|report|ar-card|ar-presentation|email-preferences|privacy-policy|terms|terms-of-service|admin|portal)/?",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(pricing/foundation|pricing/growth|pricing/transformation|portal/auth)/?",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(report|quick-report|dashboard|view-as)/([^/]+)/?",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "(admin|client)\\..*"
+        }
+      ],
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/assets/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     }
   ]

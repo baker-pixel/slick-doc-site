@@ -1,3 +1,4 @@
+import { BOOKING_URL } from "@/lib/booking";
 import { useSeo } from "@/hooks/useSeo";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
@@ -291,7 +292,7 @@ export default function TierTransformation() {
                   </Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild>
-                  <Link to="/schedule">Schedule a Call</Link>
+                  <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer">Schedule a Call</a>
                 </Button>
               </div>
             </motion.div>
