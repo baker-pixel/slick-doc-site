@@ -6,27 +6,33 @@ import { checkAdminAuth, checkInternalSecret } from "../_shared/core/auth.ts";
 import { auditWebsite } from "../_shared/seo/websiteAudit.ts";
 import { calculateSystemScorecard } from "../_shared/seo/gapScore.ts";
 
+/** The submission's AI readiness score, computing it on first use. Never throws. */
 // deno-lint-ignore no-explicit-any
 async function ensureReadinessScore(
   supabase: any,
   submissionId: string,
   websiteUrl: string | null | undefined,
-): Promise<void> {
+): Promise<number | undefined> {
   if (!websiteUrl) return;
-  const { data: existing } = await supabase
-    .from("ai_readiness_scores")
-    .select("id")
-    .eq("submission_id", submissionId)
-    .maybeSingle();
-  if (existing) return;
+  try {
+    const { data: existing } = await supabase
+      .from("ai_readiness_scores")
+      .select("total_score")
+      .eq("submission_id", submissionId)
+      .maybeSingle();
+    if (existing) return existing.total_score;
 
-  const audit = await auditWebsite(websiteUrl);
-  if (!audit) return;
+    const audit = await auditWebsite(websiteUrl);
+    if (!audit) return;
 
-  const { error } = await supabase
-    .from("ai_readiness_scores")
-    .upsert({ submission_id: submissionId, ...audit.readiness }, { onConflict: "submission_id" });
-  if (error) console.error("AI readiness score insert error:", error);
+    const { error } = await supabase
+      .from("ai_readiness_scores")
+      .upsert({ submission_id: submissionId, ...audit.readiness }, { onConflict: "submission_id" });
+    if (error) console.error("AI readiness score insert error:", error);
+    return audit.readiness.total_score;
+  } catch (e) {
+    console.error("AI readiness check failed:", e);
+  }
 }
 
 serve(async (req) => {
@@ -128,6 +134,12 @@ serve(async (req) => {
     }
 
     console.log("Generating analysis for:", gapAnalysis.business_name);
+
+    // Runs alongside the AI call. It must be saved before ai_analysis: the web report
+    // reads the score as soon as the analysis appears.
+    const readiness = body.submission_id
+      ? ensureReadinessScore(supabase, body.submission_id, gapAnalysis.website_url as string | null)
+      : Promise.resolve(undefined);
 
     const systemPrompt = `You are a digital marketing consultant for Orange Door, an East Tennessee SMB marketing consultancy. 
 Your task is to analyze a gap analysis submission and provide:
@@ -280,6 +292,8 @@ Generate a comprehensive analysis in JSON format.`;
 
     // If called with submission_id, save the result back to the row
     if (body.submission_id) {
+      const aiReadinessScore = await readiness;
+
       const { error: updateErr } = await supabase
         .from("gap_analysis_submissions")
         .update({
@@ -293,8 +307,6 @@ Generate a comprehensive analysis in JSON format.`;
       if (updateErr) {
         console.error("Failed to save analysis to submission:", updateErr);
       }
-
-      await ensureReadinessScore(supabase, body.submission_id, gapAnalysis.website_url as string | null);
 
       // --- Context profile extraction (non-blocking) ---
       let contextProfile: Record<string, unknown> | null = null;
@@ -421,6 +433,7 @@ Generate a comprehensive analysis in JSON format.`;
                 scores: systemScores.scores.map((c) => ({ label: c.label, score: c.score })),
               },
               analysis,
+              aiReadinessScore,
             }),
           });
           if (!reportRes.ok) {

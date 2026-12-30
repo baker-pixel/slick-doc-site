@@ -29,6 +29,7 @@ interface ReportEmailRequest {
   businessName: string;
   websiteUrl?: string;
   resumeToken?: string;
+  aiReadinessScore?: number;
   scorecard?: {
     scores: ScoreItem[];
     overallScore: number;
@@ -65,7 +66,7 @@ function mapPriority(priority: string, index: number): "Quick Win" | "Medium Ter
 // instead of the old hand-drawn pdf-lib PDF that had its own divergent layout/colors. ---
 
 async function renderGapReportPdf(body: ReportEmailRequest): Promise<Uint8Array> {
-  const { businessName, websiteUrl, scorecard, analysis } = body;
+  const { businessName, websiteUrl, scorecard, analysis, aiReadinessScore } = body;
 
   const reportData = {
     businessName,
@@ -74,6 +75,7 @@ async function renderGapReportPdf(body: ReportEmailRequest): Promise<Uint8Array>
       : businessName,
     reportDate: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
     overallScore: scorecard?.overallScore ?? 0,
+    aiReadinessScore,
     executiveSummary: analysis?.executiveSummary,
     biggestOpportunity: analysis?.recommendations?.[0]?.title,
     categoryScores: (scorecard?.scores ?? []).map((s) => ({

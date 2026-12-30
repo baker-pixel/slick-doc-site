@@ -69,7 +69,7 @@ const LOCKED_SYSTEM_CATEGORIES = [
 // web report and the manual "Download PDF" button use (api/render-report-pdf.ts),
 // instead of the old hand-drawn pdf-lib PDF that had its own divergent layout/colors. ---
 
-async function renderProspectPdf(prospect: ProspectData): Promise<Uint8Array> {
+async function renderProspectPdf(prospect: ProspectData, aiReadinessScore?: number): Promise<Uint8Array> {
   const domain = prospect.website_url?.replace(/^https?:\/\//, "").replace(/\/$/, "") || "";
   const snapshot = prospect.analysis_snapshot;
 
@@ -119,7 +119,7 @@ async function renderProspectPdf(prospect: ProspectData): Promise<Uint8Array> {
   const res = await fetch(`${APP_URL}/api/render-report-pdf`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(reportData),
+    body: JSON.stringify({ ...reportData, aiReadinessScore }),
   });
   if (!res.ok) {
     throw new Error(`render-report-pdf failed: ${res.status} ${await res.text()}`);
@@ -265,7 +265,12 @@ serve(async (req) => {
 
     console.log(`Rendering report PDF for ${prospect.email}...`);
 
-    const pdfBytes = await renderProspectPdf(prospect as ProspectData);
+    const { data: readiness } = await supabase
+      .from("ai_readiness_scores")
+      .select("total_score")
+      .eq("prospect_id", prospectId)
+      .maybeSingle();
+    const pdfBytes = await renderProspectPdf(prospect as ProspectData, readiness?.total_score);
     const pdfBase64 = uint8ToBase64(pdfBytes);
     console.log(`PDF rendered: ${pdfBytes.length} bytes`);
 
