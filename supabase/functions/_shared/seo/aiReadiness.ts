@@ -109,8 +109,8 @@ async function scoreCrawlability(origin: string, robots: { ok: boolean; body: st
   return score;
 }
 
-// llms.txt is worth little: Google says no special files are needed, and no study
-// isolates a citation lift from it. It counts for presence only, with a small cap,
+// llms.txt is worth nothing in the total: Google says no special files are needed, and no study
+// isolates a citation lift from it. Presence is still recorded,
 // and there is no partial credit for merely not blocking bots (that is crawlability's job).
 const LLMS_TXT_MAX = 4;
 async function scoreLlmsTxt(origin: string): Promise<number> {
@@ -153,9 +153,9 @@ export async function computeAiReadiness(html: string, url: string, signals: Sig
     ? await Promise.all([scoreCrawlability(origin, robots, signals.looks_like_empty_spa), scoreLlmsTxt(origin)])
     : [0, 0];
 
-  // Sub-score maxima now sum to 94 (llms.txt is capped at 4), so scale to keep 0-100.
-  const raw = schema_score + llms_txt_score + faq_structure_score + entity_consistency_score + crawlability_score + fact_density_score;
-  const total_score = Math.min(100, Math.round((raw * 100) / 94));
+  // llms.txt is recorded but carries no weight. The other maxima sum to 90, so scale to 0-100.
+  const raw = schema_score + faq_structure_score + entity_consistency_score + crawlability_score + fact_density_score;
+  const total_score = Math.min(100, Math.round((raw * 100) / 90));
 
   return {
     schema_score,

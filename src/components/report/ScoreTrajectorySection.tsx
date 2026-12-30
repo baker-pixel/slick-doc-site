@@ -90,10 +90,12 @@ export function ScoreTrajectorySection({ currentScore, aiReadinessScore, weakest
   ];
   if (typeof aiReadinessScore === "number") {
     stats.push({
-      label: "AI readiness score",
+      label: "AI readiness · you control",
       value: `${aiReadinessScore}/100`,
-      sub: aiReadinessScore >= 60 ? "Legible to AI search" : aiReadinessScore >= 30 ? "Partially AI-legible" : "Rarely surfaced in AI search",
+      sub: aiReadinessScore >= 60 ? "AI can read your site" : aiReadinessScore >= 30 ? "AI can partly read your site" : "AI struggles to read your site",
     });
+    // No mention test is run for a gap report, so say so instead of inventing a number.
+    stats.push({ label: "AI visibility · you influence", value: "—", sub: "Not measured in this report" });
   }
   if (weakestPillar) {
     stats.push({ label: "Weakest area", value: `${weakestPillar.score}/100`, sub: weakestPillar.label });
@@ -139,7 +141,7 @@ export function ScoreTrajectorySection({ currentScore, aiReadinessScore, weakest
             )}
 
             {/* Stat tiles -- Tailwind needs the full class name statically present to keep it in the build, so no template-literal grid-cols */}
-            <div className={`grid grid-cols-1 gap-3 mt-4 ${stats.length === 3 ? "sm:grid-cols-3" : stats.length === 2 ? "sm:grid-cols-2" : ""}`}>
+            <div className={`grid grid-cols-1 gap-3 mt-4 ${stats.length === 4 ? "sm:grid-cols-2" : stats.length === 3 ? "sm:grid-cols-3" : stats.length === 2 ? "sm:grid-cols-2" : ""}`}>
               {stats.map((s) => (
                 <div key={s.label} className="border border-[rgba(0,0,0,0.08)] rounded-lg px-4 py-3">
                   <p className="text-[11px] text-[#8A8F9B] mb-1">{s.label}</p>
