@@ -36,8 +36,13 @@ const EmailPreferences = lazy(() => import("@/pages/marketing/EmailPreferences")
 const PrivacyPolicy = preloadable(pages["/privacy-policy"]);
 const TermsOfService = preloadable(pages["/terms-of-service"]);
 
+const LocationPage = preloadable(pages["/digital-marketing-knoxville-tn"]);
+
 const prerendered: Record<string, { preload: () => Promise<unknown> }> = {
   "/": Index,
+  "/digital-marketing-knoxville-tn": LocationPage,
+  "/digital-marketing-maryville-tn": LocationPage,
+  "/digital-marketing-oak-ridge-tn": LocationPage,
   "/gap-analysis": GapAnalysis,
   "/quick-analysis": QuickAnalysis,
   "/about": AboutUs,
@@ -77,6 +82,9 @@ function AnimatedRoutes() {
       <AnimatePresence mode="wait">
         <Routes location={location} key={location.pathname}>
           <Route path="/" element={<PageTransition><Index /></PageTransition>} />
+          <Route path="/digital-marketing-knoxville-tn" element={<PageTransition><LocationPage /></PageTransition>} />
+          <Route path="/digital-marketing-maryville-tn" element={<PageTransition><LocationPage /></PageTransition>} />
+          <Route path="/digital-marketing-oak-ridge-tn" element={<PageTransition><LocationPage /></PageTransition>} />
           <Route path="/gap-analysis" element={<PageTransition><GapAnalysis /></PageTransition>} />
           <Route path="/quick-analysis" element={<PageTransition><QuickAnalysis /></PageTransition>} />
           <Route path="/about" element={<PageTransition><AboutUs /></PageTransition>} />

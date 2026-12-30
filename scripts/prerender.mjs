@@ -89,7 +89,12 @@ writeFileSync(
 The 6-Step SYSTEM: Search & Visibility, Yield Optimization, Sequence & Nurture, Transaction Activation, Engagement & Retention, Metrics & Improvement.
 Details: ${SITE}/system
 
+## Service area
+East Tennessee, including Knoxville, Maryville, Oak Ridge and Sevierville.
+${routes.filter((r) => r.startsWith("/digital-marketing-")).map((r) => `- ${SITE}${r}`).join("\n")}
+
 ## Plans and prices (USD per month)
+All plans include a 12-month commitment with $0 upfront cost.
 ${plans.map(([id, name]) => `- [${name}](${SITE}/pricing/${id}): $${pricingData[id].price}`).join("\n")}
 
 ## Common questions

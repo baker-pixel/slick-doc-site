@@ -23,7 +23,7 @@
       "destination": "/app.html"
     },
     {
-      "source": "/(about|system|pricing|pricing/foundation|pricing/growth|pricing/transformation|schedule|quick-analysis|gap-analysis|privacy-policy|terms-of-service)/?",
+      "source": "/(about|digital-marketing-knoxville-tn|digital-marketing-maryville-tn|digital-marketing-oak-ridge-tn|system|pricing|pricing/foundation|pricing/growth|pricing/transformation|schedule|quick-analysis|gap-analysis|privacy-policy|terms-of-service)/?",
       "destination": "/$1/index.html"
     },
     {

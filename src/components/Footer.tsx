@@ -1,3 +1,4 @@
+import { locationPath, locations } from "@/lib/locations";
 import { Instagram } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -87,6 +88,15 @@ export function Footer() {
             </ul>
           </div>
         </div>
+
+        <p className="mt-8 text-cream/60 text-sm flex flex-wrap gap-x-4 gap-y-2">
+          <span>Digital marketing in:</span>
+          {locations.map((l) => (
+            <Link key={l.slug} to={locationPath(l.slug)} className="hover:text-primary transition-colors">
+              {l.city}, TN
+            </Link>
+          ))}
+        </p>
 
         <div className="border-t border-cream/10 mt-12 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4">
           <p className="text-cream/60 text-sm">

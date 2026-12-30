@@ -23,7 +23,9 @@ function setMeta(selector: string, attr: "name" | "property", key: string, value
  * Per-route title, description, canonical and social tags. The site is a client-rendered SPA,
  * so without this every URL ships the homepage's tags. Googlebot executes JS and reads these.
  */
-export function useSeo({ title, description, path }: SeoOptions) {
+export function useSeo({ title: pageTitle, description, path }: SeoOptions) {
+  // Other firms share our name, so every title ties the brand to its region.
+  const title = /East Tennessee|, TN/.test(pageTitle) ? pageTitle : `${pageTitle}, East Tennessee`;
   // Effects don't run in the build-time render, so hand the values to src/prerender.tsx.
   if (typeof window === "undefined") {
     (globalThis as { __seo?: SeoOptions }).__seo = { title, description, path };
