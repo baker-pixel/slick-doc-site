@@ -11,7 +11,6 @@ import { AnimatePresence } from "framer-motion";
 import { PageTransition } from "@/components/PageTransition";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { ChatWidget } from "@/components/ChatWidget";
-import { VoiceNavigation } from "@/components/VoiceNavigation";
 import { Loader2 } from "lucide-react";
 
 const Index = preloadable(pages["/"]);
@@ -123,7 +122,6 @@ export function MarketingApp() {
           <ScrollToTop />
           <AnimatedRoutes />
           <ChatWidget />
-          <VoiceNavigation />
         </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>

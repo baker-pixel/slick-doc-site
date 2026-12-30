@@ -1,7 +1,13 @@
 import { locationPath, locations } from "@/lib/locations";
-import { Instagram } from "lucide-react";
+import { Facebook, Instagram, Linkedin } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { BrandLogo } from "@/components/BrandLogo";
+
+const socials = [
+  { label: "Instagram", href: "https://www.instagram.com/orangedoormrk", Icon: Instagram },
+  { label: "LinkedIn", href: "https://www.linkedin.com/company/orangedoormarketing/", Icon: Linkedin },
+  { label: "Facebook", href: "https://www.facebook.com/orangedoormrk", Icon: Facebook },
+];
 
 export function Footer() {
   // Section anchors only exist on the homepage; from any other page they must
@@ -20,14 +26,19 @@ export function Footer() {
               East Tennessee&apos;s digital marketing consultancy built for small
               businesses. Predictable growth through our proven 6-Step SYSTEM.
             </p>
-            <a
-              href="https://www.instagram.com/orangedoormrk"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-2 text-cream/70 hover:text-primary transition-colors"
-            >
-              <Instagram size={18} /> Instagram
-            </a>
+            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+              {socials.map(({ label, href, Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-cream/70 hover:text-primary transition-colors"
+                >
+                  <Icon size={18} /> {label}
+                </a>
+              ))}
+            </div>
           </div>
 
           {/* Quick Links */}
