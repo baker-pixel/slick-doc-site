@@ -91,7 +91,7 @@ export default function TierTransformation() {
 
       <main className="pt-24">
         {/* Hero Section with Auto-playing Images */}
-        <section className="relative h-[60vh] min-h-[500px] overflow-hidden">
+        <section className="relative flex flex-col min-h-[max(60vh,500px)] overflow-hidden">
           {heroImages.map((img, index) => (
             <motion.div
               key={index}
@@ -108,8 +108,8 @@ export default function TierTransformation() {
             </motion.div>
           ))}
           
-          <div className="relative z-10 container-wide mx-auto px-4 h-full flex items-center">
-            <div className="max-w-2xl">
+          <div className="relative z-10 container-wide mx-auto px-4 pt-8 pb-14 flex-1 w-full flex items-center">
+            <div className="max-w-2xl w-full min-w-0">
               <motion.div
                 initial={{ opacity: 0, x: -30 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -134,7 +134,7 @@ export default function TierTransformation() {
                   <span className="text-5xl font-bold text-foreground">$799</span>
                   <span className="text-muted-foreground">/month</span>
                 </div>
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-3 sm:gap-4">
                   <Button size="lg" asChild>
                     <Link to="/signup?tier=transformation">
                       Get Started

@@ -49,7 +49,9 @@ export function Header() {
     <header
       className={cn(
         "fixed top-0 left-0 right-0 z-50 glass-effect border-b transition-shadow duration-300",
-        scrolled ? "border-border shadow-md" : "border-border/40"
+        scrolled ? "border-border shadow-md" : "border-border/40",
+        // The open mobile menu must hide the page behind it.
+        isMenuOpen && "bg-background"
       )}
     >
       <nav className="container-wide mx-auto px-4 md:px-8 py-3">

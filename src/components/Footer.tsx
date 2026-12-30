@@ -33,7 +33,7 @@ export function Footer() {
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-cream/70 hover:text-primary transition-colors"
+                  className="inline-flex items-center gap-2 py-2 text-cream/70 hover:text-primary transition-colors"
                 >
                   <Icon size={18} /> {label}
                 </a>
@@ -44,11 +44,11 @@ export function Footer() {
           {/* Quick Links */}
           <div>
             <h4 className="font-semibold text-cream mb-4">Quick Links</h4>
-            <ul className="space-y-2">
+            <ul>
               <li>
                 <a
                   href={`${anchorBase}#about`}
-                  className="text-cream/70 hover:text-primary transition-colors"
+                  className="inline-block py-2 text-cream/70 hover:text-primary transition-colors"
                 >
                   About Us
                 </a>
@@ -56,7 +56,7 @@ export function Footer() {
               <li>
                 <a
                   href={`${anchorBase}#system`}
-                  className="text-cream/70 hover:text-primary transition-colors"
+                  className="inline-block py-2 text-cream/70 hover:text-primary transition-colors"
                 >
                   The SYSTEM
                 </a>
@@ -64,7 +64,7 @@ export function Footer() {
               <li>
                 <a
                   href={`${anchorBase}#pricing`}
-                  className="text-cream/70 hover:text-primary transition-colors"
+                  className="inline-block py-2 text-cream/70 hover:text-primary transition-colors"
                 >
                   Pricing
                 </a>
@@ -72,7 +72,7 @@ export function Footer() {
               <li>
                 <a
                   href={`${anchorBase}#contact`}
-                  className="text-cream/70 hover:text-primary transition-colors"
+                  className="inline-block py-2 text-cream/70 hover:text-primary transition-colors"
                 >
                   Contact
                 </a>
@@ -83,27 +83,27 @@ export function Footer() {
           {/* Services */}
           <div>
             <h4 className="font-semibold text-cream mb-4">Services</h4>
-            <ul className="space-y-2">
+            <ul>
               <li>
-                <Link to="/system" className="text-cream/70 hover:text-primary transition-colors">Search & Visibility</Link>
+                <Link to="/system" className="inline-block py-2 text-cream/70 hover:text-primary transition-colors">Search & Visibility</Link>
               </li>
               <li>
-                <Link to="/system" className="text-cream/70 hover:text-primary transition-colors">Yield Optimization</Link>
+                <Link to="/system" className="inline-block py-2 text-cream/70 hover:text-primary transition-colors">Yield Optimization</Link>
               </li>
               <li>
-                <Link to="/system" className="text-cream/70 hover:text-primary transition-colors">Sequence & Nurture</Link>
+                <Link to="/system" className="inline-block py-2 text-cream/70 hover:text-primary transition-colors">Sequence & Nurture</Link>
               </li>
               <li>
-                <Link to="/system" className="text-cream/70 hover:text-primary transition-colors">Metrics & Improvement</Link>
+                <Link to="/system" className="inline-block py-2 text-cream/70 hover:text-primary transition-colors">Metrics & Improvement</Link>
               </li>
             </ul>
           </div>
         </div>
 
-        <p className="mt-8 text-cream/60 text-sm flex flex-wrap gap-x-4 gap-y-2">
+        <p className="mt-8 text-cream/60 text-sm flex flex-wrap items-center gap-x-4">
           <span>Digital marketing in:</span>
           {locations.map((l) => (
-            <Link key={l.slug} to={locationPath(l.slug)} className="hover:text-primary transition-colors">
+            <Link key={l.slug} to={locationPath(l.slug)} className="inline-block py-2 hover:text-primary transition-colors">
               {l.city}, TN
             </Link>
           ))}
@@ -115,8 +115,8 @@ export function Footer() {
             reserved.
           </p>
           <p className="text-cream/60 text-sm flex gap-4">
-            <a href="/privacy-policy" className="hover:text-primary transition-colors">Privacy Policy</a>
-            <a href="/terms-of-service" className="hover:text-primary transition-colors">Terms of Service</a>
+            <a href="/privacy-policy" className="inline-block py-2 hover:text-primary transition-colors">Privacy Policy</a>
+            <a href="/terms-of-service" className="inline-block py-2 hover:text-primary transition-colors">Terms of Service</a>
           </p>
         </div>
       </div>

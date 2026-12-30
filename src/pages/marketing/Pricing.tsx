@@ -339,11 +339,11 @@ export default function Pricing() {
             </p>
             
             <div className="overflow-x-auto">
-              <Table className="w-full">
+              <Table className="w-full text-xs sm:text-sm [&_th]:px-1 [&_td]:px-1 sm:[&_th]:px-4 sm:[&_td]:px-4">
                 <TableHeader>
                   <TableRow className="border-border">
-                    <TableHead className="w-[300px] text-foreground font-semibold">Features</TableHead>
-                    <TableHead className="text-center min-w-[140px]">
+                    <TableHead className="sm:w-[300px] text-foreground font-semibold">Features</TableHead>
+                    <TableHead className="text-center sm:min-w-[140px]">
                       <div className="flex flex-col items-center gap-2">
                         <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                           <Zap className="h-5 w-5 text-primary" />
@@ -352,7 +352,7 @@ export default function Pricing() {
                         <span className="text-xs text-muted-foreground">{formatPriceRange("foundation")}/mo</span>
                       </div>
                     </TableHead>
-                    <TableHead className="text-center min-w-[140px] bg-primary/5">
+                    <TableHead className="text-center sm:min-w-[140px] bg-primary/5">
                       <div className="flex flex-col items-center gap-2">
                         <Badge className="bg-primary text-primary-foreground text-xs mb-1">Popular</Badge>
                         <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
@@ -362,7 +362,7 @@ export default function Pricing() {
                         <span className="text-xs text-muted-foreground">{formatPriceRange("growth")}/mo</span>
                       </div>
                     </TableHead>
-                    <TableHead className="text-center min-w-[140px]">
+                    <TableHead className="text-center sm:min-w-[140px]">
                       <div className="flex flex-col items-center gap-2">
                         <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs border-0 mb-1">Premium</Badge>
                         <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 flex items-center justify-center">

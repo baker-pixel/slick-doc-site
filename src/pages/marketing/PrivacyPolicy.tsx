@@ -159,7 +159,7 @@ const PrivacyPolicy = () => {
             </h2>
             <p>
               If you connect Google Search Console, we ask for one permission:{" "}
-              <code>https://www.googleapis.com/auth/webmasters.readonly</code> (view your Search
+              <code className="break-all">https://www.googleapis.com/auth/webmasters.readonly</code> (view your Search
               Console data), plus your Google email address. We use it only to read search
               performance (clicks, impressions, click-through rate, position, search queries and
               pages) for the website you choose, and to display it in your Orange Door client
@@ -168,7 +168,7 @@ const PrivacyPolicy = () => {
             </p>
             <p>
               If you connect Google Analytics, we ask for one permission:{" "}
-              <code>https://www.googleapis.com/auth/analytics.readonly</code> (view your Google
+              <code className="break-all">https://www.googleapis.com/auth/analytics.readonly</code> (view your Google
               Analytics data), plus your Google email address to show which account is connected.
               We use it only to read website traffic reports (sessions, users, page views, top
               pages and traffic sources) for the property you choose, and to display them in your

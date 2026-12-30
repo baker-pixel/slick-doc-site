@@ -346,3 +346,9 @@
   .delay-400 { animation-delay: 400ms; }
   .delay-500 { animation-delay: 500ms; }
 }
+
+/* Elements that slide in from the side must not widen the page on phones.
+   "clip" (unlike "hidden") keeps position: sticky working. */
+#root {
+  overflow-x: clip;
+}
