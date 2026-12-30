@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { isServiceRequest } from "../_shared/core/auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callAI, callAIJson, MODELS, NO_FABRICATION_GUARDRAIL } from "../_shared/ai/ai.ts";
+import { captionProblems, finishCaption, SOCIAL_PLATFORMS } from "../_shared/social/writer/checks.ts";
 import { isUsableCaption } from "../_shared/social/writer/captionGate.ts";
 import { learnFromImageFeedback, rememberLikedImage } from "../_shared/social/designer/imageTaste.ts";
 
@@ -434,14 +435,37 @@ The client reviewed it and requested changes:
 
 ${vf.length ? `Verified facts about the business (the only source for product claims): ${vf.join("; ")}.\n` : ""}${neverSay.length ? `Never say or imply (standing rules, always obey): ${neverSay.join("; ")}.\n` : ""}Rewrite the post to directly address this feedback. Keep the same topic, platform conventions, and roughly the same length. Return ONLY the revised post content -- no preamble, no explanation, no quotes.${NO_FABRICATION_GUARDRAIL}`;
 
-        newText = (await callAI({
-          prompt,
+        const rewrite = async (p: string) => (await callAI({
+          prompt: p,
           model: MODELS.default,
           maxTokens: 600,
           source: "handle-approval-regenerate",
           clientId,
           promptId: "content-revision.v1",
         })).trim();
+
+        newText = await rewrite(prompt);
+
+        // The same copy checks as a first draft, with one retry.
+        const platform = String(approval.platform ?? "");
+        if (SOCIAL_PLATFORMS.has(platform)) {
+          const business = client?.business_name || "";
+          const ctx = { platform, businessName: business, services: Array.isArray(cp.services) ? (cp.services as string[]) : [] };
+          newText = finishCaption(newText, platform, business);
+          const problems = captionProblems(newText, ctx);
+          if (problems.length) {
+            try {
+              const retry = finishCaption(
+                await rewrite(`${prompt}\n\nA first attempt had these faults: ${problems.join("; ")}. Fix them, but the client's request above comes first.`),
+                platform,
+                business,
+              );
+              if (isUsableCaption(retry) && captionProblems(retry, ctx).length < problems.length) newText = retry;
+            } catch (e) {
+              console.warn("Revision retry failed, keeping the first rewrite:", e instanceof Error ? e.message : e);
+            }
+          }
+        }
 
         await supabase
           .from("generated_content")

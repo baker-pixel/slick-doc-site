@@ -5,7 +5,7 @@ import { brandKitToPromptBlock, type BrandKit } from "../../client/brandKit.ts";
 import { NO_FABRICATION_GUARDRAIL } from "../../ai/ai.ts";
 import { frontLoadedRequirements } from "../../seo/frontLoaded.ts";
 import { varietyBlock, type CtaType, type PostFormat } from "./postVariety.ts";
-import type { PostBrief } from "../strategist/postAngle.ts";
+import type { PostAngle } from "../strategist/postAngle.ts";
 import { RECENT_TOPIC_LIMIT } from "../strategist/topicLedger.ts";
 
 export interface ContextProfile {
@@ -91,7 +91,7 @@ export interface Rotation {
   /** Least-recently-used post shape (social posts only). */
   format?: PostFormat;
   /** Editor-chosen fresh angle for this post, if the brief step succeeded. */
-  brief?: PostBrief | null;
+  brief?: PostAngle | null;
   /** Openers of the client's recent posts, to be avoided. */
   recentOpenings: string[];
   /** Season/month talk is rationed to ~1 post in 4. */

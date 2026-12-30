@@ -7,6 +7,7 @@ import { cleanGeneratedText } from "../../core/textSanitize.ts";
 import { replaceEmDashes } from "../../copy/aiTells.ts";
 import type { ContentFeedbackItem, ApprovedContentItem } from "../../copy/contentFeedback.ts";
 import { checkFrontLoaded, frontLoadedRetryNote, isFrontLoadedPlatform, stripInDepthLabel } from "../../seo/frontLoaded.ts";
+import { fitToLimit } from "./checks.ts";
 import { buildPrompt, type ClientInfo, type Rotation } from "./prompts.ts";
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -98,28 +99,5 @@ export async function generateContent(
     }
   }
   if (slot.content_type === "social_post" && isFrontLoadedPlatform(slot.platform)) content = stripInDepthLabel(content);
-  const originalLength = content.length;
-
-  // Hard-enforce character limits — safety net after generation
-  const CHAR_LIMITS: Record<string, number> = {
-    twitter: 270,
-    instagram: 2200,
-    linkedin: 2900,
-    facebook: 63000,
-  };
-  const charLimit = CHAR_LIMITS[slot.platform];
-  if (charLimit && content.length > charLimit) {
-    const cut = content.slice(0, charLimit);
-    const sentenceEnd = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "), cut.lastIndexOf(".\n"));
-    if (sentenceEnd > charLimit * 0.5) {
-      content = cut.slice(0, sentenceEnd + 1).trim(); // a clean sentence, no ellipsis
-    } else {
-      const truncated = content.slice(0, charLimit - 3);
-      const lastSpace = truncated.lastIndexOf(" ");
-      content = (lastSpace > charLimit * 0.8 ? truncated.slice(0, lastSpace) : truncated) + "…";
-    }
-    console.warn(`Content for ${slot.platform} truncated from ${originalLength} to ${content.length} chars`);
-  }
-
-  return content;
+  return fitToLimit(content, slot.platform);
 }

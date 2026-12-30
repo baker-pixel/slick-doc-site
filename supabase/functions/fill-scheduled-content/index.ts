@@ -15,11 +15,12 @@ import { hasBusinessContext } from "../_shared/client/businessContext.ts";
 import { collectRecentTopics, pickPillar, RECENT_TOPIC_LIMIT } from "../_shared/social/strategist/topicLedger.ts";
 import { extractTopic } from "../_shared/social/writer/topicExtract.ts";
 import { collectRecentOpenings, copyViolations, ctaTypeFor, stripTrailingEllipsis, NARRATIVE_PILLAR, openingCollision, openingOf, pickFormat, POST_FORMATS, shouldMentionSeason, type PostFormat } from "../_shared/social/writer/postVariety.ts";
-import { planPostAngle, type PostBrief } from "../_shared/social/strategist/postAngle.ts";
+import { planPostAngle, type PostAngle } from "../_shared/social/strategist/postAngle.ts";
 import { planAngles, planHistory, takeAngle, type PlannedAngle } from "../_shared/social/strategist/anglePlan.ts";
 import { gatherPerformance, learningLines, summariseLearnings, traitPerformance } from "../_shared/social/analyst/performance.ts";
 import { claimSlot } from "../_shared/core/claims.ts";
 import { usableClaimsByClient, claimsToPrompt } from "../_shared/client/claims.ts";
+import { makeBrief } from "../_shared/social/brief.ts";
 import { generateContent } from "../_shared/social/writer/writeCaption.ts";
 import { buildClientContext, type ClientInfo, type Rotation } from "../_shared/social/writer/prompts.ts";
 
@@ -319,7 +320,7 @@ serve(async (req) => {
         }
         const planned = isSocialPost ? takeAngle(anglePoolByClient[slot.client_account_id] ?? [], pillar) : null;
         // Editor step: the planned angle, or (plan missing or short) one fresh, specific angle chosen before writing.
-        const brief: PostBrief | null = planned
+        const brief: PostAngle | null = planned
           ? { angle: planned.angle, hook: planned.hook }
           : isSocialPost
           ? await planPostAngle({
@@ -512,6 +513,16 @@ serve(async (req) => {
               ...(planned?.service ? { service: planned.service } : {}),
               ...(planned?.stage ? { stage: planned.stage } : {}),
               ...(planned ? { planned_angle: planned.angle } : {}),
+              ...(isSocialPost ? { brief: makeBrief({
+                topic: topic ?? undefined,
+                theme: pillar,
+                channel: slot.platform,
+                goal: planned?.stage,
+                audience: client.context_profile?.target_audience || "local customers",
+                angle: brief?.angle,
+                hook: brief?.hook,
+                format: format?.id,
+              }) } : {}),
             },
           })
           .eq("id", slot.id);

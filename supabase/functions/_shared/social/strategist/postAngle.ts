@@ -1,7 +1,7 @@
 import { callAIJson, MODELS } from "../../ai/ai.ts";
 import type { PostFormat } from "../writer/postVariety.ts";
 
-export interface PostBrief {
+export interface PostAngle {
   angle: string;
   hook: string;
 }
@@ -32,7 +32,7 @@ export async function planPostAngle(args: {
   services?: string[];
   /** Story-led pillar with no verified client story: the angle must be an illustrative scenario. */
   narrative?: boolean;
-}): Promise<PostBrief | null> {
+}): Promise<PostAngle | null> {
   try {
     const res = await callAIJson<{ angle?: unknown; hook?: unknown }>({
       source: "plan-post-angle",
