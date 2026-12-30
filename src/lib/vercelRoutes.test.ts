@@ -7,11 +7,16 @@ import { pages } from "../apps/marketingPages";
 const config = JSON.parse(readFileSync("vercel.json", "utf8"));
 const rewrites: RegExp[] = config.rewrites
   .filter((r: { has?: unknown }) => !r.has)
-  .map((r: { source: string }) => new RegExp(`^${r.source.replace(/:path\*/g, ".*")}$`));
+  .map((r: { source: string }) => new RegExp(`^${r.source.replace("{/}?", "/?")}$`));
 // "/" is index.html itself, so it needs no rewrite.
 const matches = (path: string) => path === "/" || rewrites.some((re) => re.test(path));
 
 describe("vercel.json rewrites", () => {
+  it("uses no syntax Vercel rejects", () => {
+    // "(a|b)/?" passes as a JS regex but fails the deploy; write an optional slash as "{/}?".
+    for (const { source } of config.rewrites) expect(source).not.toContain("/?");
+  });
+
   it("covers every app route", () => {
     for (const app of ["MarketingApp", "ClientApp", "AdminApp"]) {
       const source = readFileSync(`src/apps/${app}.tsx`, "utf8");
