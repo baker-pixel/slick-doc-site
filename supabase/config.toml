@@ -24,9 +24,6 @@ verify_jwt = false
 [functions.extract-brand-assets]
 verify_jwt = true
 
-[functions.generate-brand-guidelines]
-verify_jwt = false
-
 [functions.regenerate-social-strategy]
 verify_jwt = false
 
