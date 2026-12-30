@@ -580,7 +580,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
           isOnboardingComplete={isOnboardingComplete}
         />
         
-        <SidebarInset className="flex-1">
+        <SidebarInset className="flex-1 min-w-0">
           {/* Clean Header */}
           <header className="sticky top-0 z-10 border-b border-border/40 bg-background/80 backdrop-blur-xl">
             <div className="flex h-14 items-center gap-4 px-6">

@@ -17,6 +17,7 @@ import { toast } from "@/hooks/use-toast";
 import { getEdgeErrorMessage, friendlyEdgeMessage, describeError } from "@/lib/edge-error";
 import { completeWorkflowStep } from "@/lib/completeWorkflowStep";
 import { BrandVoiceButton } from "./BrandVoiceButton";
+import { PageHeader } from "./PortalUI";
 
 interface BrandAsset {
   id: string;
@@ -418,20 +419,20 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold">Brand Assets</h2>
-          <p className="text-muted-foreground text-sm">Your brand identity in one place</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {onOpenBrandVoice && <BrandVoiceButton onClick={onOpenBrandVoice} />}
-          <Button onClick={() => setUploadDialogOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Upload Asset
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Brand Assets"
+        description="Your brand identity in one place"
+        icon={Palette}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenBrandVoice && <BrandVoiceButton onClick={onOpenBrandVoice} />}
+            <Button onClick={() => setUploadDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Upload Asset
+            </Button>
+          </div>
+        }
+      />
 
       {/* Brand Kit Completeness */}
       {assets.length > 0 && (
@@ -454,7 +455,7 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
                   key={label}
                   className={`text-xs px-2 py-1 rounded-full border flex items-center gap-1 ${
                     done
-                      ? "border-green-400 bg-green-50 text-green-700"
+                      ? "border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-400"
                       : "border-muted-foreground/30 text-muted-foreground"
                   }`}
                 >
@@ -534,6 +535,7 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
               const colorVal = asset.metadata?.hex || asset.metadata?.value;
               const isWorking = confirmingId === asset.id || rejectingId === asset.id;
               const isBrandVoice = asset.asset_type === "brand_voice";
+              const typeLabel: string = isBrandVoice ? (asset.metadata?.sub_type?.replace(/_/g, " ") || "brand voice") : asset.asset_type;
 
               return (
                 <div
@@ -582,9 +584,10 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
                     {asset.asset_type === "font" && (
                       <p className="text-xs text-muted-foreground font-mono">{asset.metadata?.value || asset.name}</p>
                     )}
-                    <Badge variant="outline" className="text-xs capitalize mt-0.5">
-                      {isBrandVoice ? (asset.metadata?.sub_type?.replace(/_/g, " ") || "brand voice") : asset.asset_type}
-                    </Badge>
+                    {/* Skip the tag when it only repeats the title. */}
+                    {typeLabel.toLowerCase() !== asset.name.toLowerCase() && (
+                      <Badge variant="outline" className="text-xs capitalize mt-0.5">{typeLabel}</Badge>
+                    )}
                   </div>
 
                   {/* Actions */}

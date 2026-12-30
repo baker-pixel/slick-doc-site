@@ -79,6 +79,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --orange-text: 24 95% 62%;
     --background: 220 40% 8%;
     --foreground: 40 33% 96%;
