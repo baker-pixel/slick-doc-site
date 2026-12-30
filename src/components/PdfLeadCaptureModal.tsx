@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { describeError } from "@/lib/edge-error";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -45,6 +46,7 @@ export function PdfLeadCaptureModal({ isOpen, onClose }: PdfLeadCaptureModalProp
         throw new Error(msg ? friendlyEdgeMessage(msg) : "Failed to send the brochure. Please try again.");
       }
 
+      track("generate_lead", { form: "system_brochure" });
       setIsSuccess(true);
       toast({
         title: "Success!",

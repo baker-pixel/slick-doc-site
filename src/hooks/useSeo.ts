@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const SITE = "https://orangedoormarketing.com";
+const SITE = "https://www.orangedoormarketing.com";
 
 interface SeoOptions {
   title: string;

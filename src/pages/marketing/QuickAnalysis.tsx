@@ -1,3 +1,5 @@
+import { BOOKING_URL } from "@/lib/booking";
+import { track } from "@/lib/analytics";
 import { useSeo } from "@/hooks/useSeo";
 import { describeError } from "@/lib/edge-error";
 import { useState } from "react";
@@ -123,6 +125,7 @@ const QuickAnalysis = () => {
       setReportToken(data?.reportToken ?? null);
       setResult(analysis);
       setStep(3);
+      track("quick_analysis");
 
       if (pId) {
         // The report email is sent server-side by analyze-website.
@@ -185,7 +188,8 @@ const QuickAnalysis = () => {
         .eq("id", prospectId);
     }
     if (action === "call") {
-      navigate("/schedule");
+      track("booking_click");
+      window.location.href = BOOKING_URL;
     } else {
       navigate("/pricing");
     }

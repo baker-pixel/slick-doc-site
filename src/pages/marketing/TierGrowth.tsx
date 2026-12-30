@@ -1,3 +1,4 @@
+import { BOOKING_URL } from "@/lib/booking";
 import { useSeo } from "@/hooks/useSeo";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
@@ -252,12 +253,9 @@ export default function TierGrowth() {
               viewport={{ once: true }}
             >
               <Star className="h-16 w-16 text-primary mx-auto mb-6" />
-              <h2 className="text-3xl sm:text-4xl font-display font-semibold text-foreground mb-4">
+              <h2 className="text-3xl sm:text-4xl font-display font-semibold text-foreground mb-8">
                 Ready to Accelerate Your Growth?
               </h2>
-              <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
-                Join the majority of our clients who chose Growth and never looked back.
-              </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Button size="lg" asChild>
                   <Link to="/signup?tier=growth">
@@ -266,7 +264,7 @@ export default function TierGrowth() {
                   </Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild>
-                  <Link to="/schedule">Schedule a Call</Link>
+                  <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer">Schedule a Call</a>
                 </Button>
               </div>
             </motion.div>

@@ -1,3 +1,4 @@
+import { BOOKING_URL } from "@/lib/booking";
 import { useSeo } from "@/hooks/useSeo";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -294,7 +295,7 @@ const AboutUs = () => {
                   </Link>
                 </Button>
                 <Button asChild variant="outline" size="lg">
-                  <Link to="/schedule">Schedule a Call</Link>
+                  <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer">Schedule a Call</a>
                 </Button>
               </div>
             </motion.div>

@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { motion } from "framer-motion";
 import { useInView } from "framer-motion";
 import { useRef, useState } from "react";
@@ -95,6 +96,7 @@ export function Contact() {
         // Don't fail submission if email queueing fails
       }
 
+      track("generate_lead", { form: "contact" });
       setIsSubmitted(true);
       toast({
         title: "Request Submitted!",

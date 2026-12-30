@@ -1,3 +1,4 @@
+import { BOOKING_URL } from "@/lib/booking";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, LogIn } from "lucide-react";
@@ -11,7 +12,7 @@ const navLinks = [
   { href: "/about", label: "About", isRoute: true },
   { href: "/system", label: "The SYSTEM", isRoute: true },
   { href: "/pricing", label: "Pricing", isRoute: true },
-  { href: "/schedule", label: "Schedule Call", isRoute: true },
+  { href: BOOKING_URL, label: "Schedule Call", isRoute: false },
 ];
 
 export function Header() {
@@ -78,8 +79,8 @@ export function Header() {
               ) : (
                 <a
                   key={link.href}
-                  href={isHomePage ? link.href : "/" + link.href}
-                  onClick={() => handleNavClick(link.href)}
+                  href={isHomePage || link.href === BOOKING_URL ? link.href : "/" + link.href}
+                  onClick={link.href === BOOKING_URL ? undefined : () => handleNavClick(link.href)}
                   className="text-muted-foreground hover:text-foreground transition-colors font-medium"
                 >
                   {link.label}
@@ -134,7 +135,7 @@ export function Header() {
                   ) : (
                     <a
                       key={link.href}
-                      href={isHomePage ? link.href : "/" + link.href}
+                      href={isHomePage || link.href === BOOKING_URL ? link.href : "/" + link.href}
                       className="text-muted-foreground hover:text-foreground transition-colors font-medium py-2"
                       onClick={() => setIsMenuOpen(false)}
                     >

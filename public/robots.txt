@@ -5,4 +5,4 @@ Disallow: /portal
 Disallow: /dashboard/
 Disallow: /report/
 
-Sitemap: https://orangedoormarketing.com/sitemap.xml
+Sitemap: https://www.orangedoormarketing.com/sitemap.xml
