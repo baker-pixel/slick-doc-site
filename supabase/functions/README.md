@@ -32,7 +32,7 @@ Shared logic lives in `_shared/`, grouped by the same domains:
 `seo-audit`, `seo-reaudit-scan`, `site-crawl`, `process-site-crawl`, `run-ai-visibility-probes`,
 `generate-fix-plan`, `apply-fix-to-wordpress`, `approve-wp-fix`,
 `scan-wordpress-site`, `connect-site`, `disconnect-site`, `prepare-connection`,
-`build-company-profile`, `extract-brand-assets`, `generate-brand-guidelines`
+`build-company-profile`, `extract-brand-assets`
 
 **Prospecting and outreach**
 `auto-discover-prospects`, `discover-prospects`, `discover-prospects-web`, `backfill-prospect-context`,

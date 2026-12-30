@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   Loader2, Download, Image, Type, Palette, FileText, Copy, Check,
-  Upload, Plus, Trash2, CheckCircle2, X, Info, MessageSquare, BookOpen, Volume2,
+  Upload, Plus, Trash2, CheckCircle2, X, Info, MessageSquare, Volume2,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { getEdgeErrorMessage, friendlyEdgeMessage, describeError } from "@/lib/edge-error";
@@ -42,7 +42,7 @@ interface ClientBrandAssetsTabProps {
 
 function brandKitCompleteness(assets: BrandAsset[]): { score: number; breakdown: Record<string, boolean> } {
   const confirmed = assets.filter((a) => a.confirmed);
-  const hasLogo = confirmed.some((a) => a.asset_type === "logo" || a.asset_type === "icon" || a.asset_type === "og_image");
+  const hasLogo = confirmed.some((a) => a.asset_type === "logo");
   const hasColors = confirmed.filter((a) => a.asset_type === "color").length >= 3;
   const hasFont = confirmed.some((a) => a.asset_type === "font");
   const hasVoice = confirmed.some((a) => a.asset_type === "brand_voice");
@@ -78,7 +78,6 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
-  const [generatingGuidelines, setGeneratingGuidelines] = useState(false);
 
   useEffect(() => {
     fetchAssets();
@@ -189,6 +188,19 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
     }
   };
 
+  // The onboarding step requires a logo or icon (payload.required = ["logo_primary"]).
+  const completeLogoStep = async () => {
+    try {
+      if (!(await completeWorkflowStep(clientAccountId, "client_upload"))) return;
+      queryClient.invalidateQueries({ queryKey: ["client-workflow", clientAccountId] });
+      queryClient.invalidateQueries({ queryKey: ["onboarding-complete", clientAccountId] });
+      // Onboarding step done -- take them straight to the next one.
+      onTabChange?.("social");
+    } catch (e) {
+      console.error("Workflow step update after logo confirm failed:", e);
+    }
+  };
+
   const handleConfirmAsset = async (assetId: string) => {
     setConfirmingId(assetId);
     try {
@@ -206,27 +218,9 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
         .eq("id", assetId);
       if (error) throw error;
 
-      try {
-        // The onboarding step requires a logo, not just any confirmed asset
-        // (payload.required = ["logo_primary"]) -- only complete it once a
-        // logo/icon is actually confirmed, whether that's the one just
-        // confirmed or one confirmed earlier.
-        const isLogo = asset?.asset_type === "logo" || asset?.asset_type === "icon";
-        const hasConfirmedLogo =
-          isLogo || assets.some((a) => a.id !== assetId && a.confirmed && (a.asset_type === "logo" || a.asset_type === "icon"));
-
-        if (hasConfirmedLogo) {
-          const completed = await completeWorkflowStep(clientAccountId, "client_upload");
-          if (completed) {
-            queryClient.invalidateQueries({ queryKey: ["client-workflow", clientAccountId] });
-            queryClient.invalidateQueries({ queryKey: ["onboarding-complete", clientAccountId] });
-            // Onboarding step done -- take them straight to the next one
-            // (Connect Social Accounts) instead of leaving them here.
-            onTabChange?.("social");
-          }
-        }
-      } catch (e) {
-        console.error("Workflow step update after asset confirm failed:", e);
+      const isLogo = asset?.asset_type === "logo" || asset?.asset_type === "icon";
+      if (isLogo || assets.some((a) => a.confirmed && (a.asset_type === "logo" || a.asset_type === "icon"))) {
+        await completeLogoStep();
       }
 
       toast({ title: "Confirmed", description: "We'll use this in your marketing materials." });
@@ -299,14 +293,12 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
           uploadForm.asset_type === "color" ? "colors" :
           uploadForm.asset_type === "font" ? "fonts" : "guidelines",
         file_path: filePath,
-        metadata,
+        metadata: { ...metadata, confirmation_status: "confirmed" },
+        confirmed: true,
       });
       if (insertError) throw insertError;
 
-      // Note: uploading doesn't complete the "Verify Brand Assets" onboarding
-      // step by itself -- the asset lands unconfirmed (same as a website-
-      // detected asset) and the step only completes once a logo/icon is
-      // actually confirmed, in handleConfirmAsset.
+      if (uploadForm.asset_type === "logo" || uploadForm.asset_type === "icon") await completeLogoStep();
 
       toast({ title: "Asset uploaded successfully!" });
       setUploadDialogOpen(false);
@@ -319,16 +311,18 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
     }
   };
 
-  const handleDelete = async (assetId: string, filePath: string | null) => {
-    if (!confirm("Delete this asset?")) return;
+  const handleDelete = async (asset: BrandAsset) => {
+    if (!confirm(`Remove "${asset.name}"? We'll stop using it in your marketing.`)) return;
     try {
-      if (filePath) await supabase.storage.from("brand-assets").remove([filePath]);
-      const { error } = await supabase.from("brand_assets").delete().eq("id", assetId);
+      // RLS refusals delete zero rows without an error, so check what came back.
+      const { data, error } = await supabase.from("brand_assets").delete().eq("id", asset.id).select("id");
       if (error) throw error;
-      toast({ title: "Asset deleted" });
+      if (!data?.length) throw new Error("You don't have permission to remove this asset.");
+      if (asset.file_path) await supabase.storage.from("brand-assets").remove([asset.file_path]);
+      toast({ title: "Asset removed" });
       fetchAssets();
     } catch (error: any) {
-      toast({ title: "Failed to delete asset", variant: "destructive" });
+      toast({ title: "Could not remove", description: describeError(error), variant: "destructive" });
     }
   };
 
@@ -350,27 +344,6 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
       toast({ title: "Download started" });
     } catch {
       toast({ title: "Download failed", variant: "destructive" });
-    }
-  };
-
-  const handleGenerateGuidelines = async () => {
-    setGeneratingGuidelines(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("generate-brand-guidelines", {
-        body: { client_id: clientAccountId },
-      });
-      if (error || data?.error) {
-        const msg = await getEdgeErrorMessage(error, data);
-        throw new Error(msg ? friendlyEdgeMessage(msg) : "Generation failed");
-      }
-      toast({
-        title: "Brand guidelines generated!",
-        description: "Available in your deliverables.",
-      });
-    } catch (err: any) {
-      toast({ title: "Could not generate guidelines", description: describeError(err), variant: "destructive" });
-    } finally {
-      setGeneratingGuidelines(false);
     }
   };
 
@@ -408,8 +381,20 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
   );
   const langAsset = confirmedAssets.find((a) => a.asset_type === "language");
 
-  const { score: completeness } = brandKitCompleteness(assets);
-  const canGenerateGuidelines = completeness >= 70;
+  const { score: completeness, breakdown } = brandKitCompleteness(assets);
+
+  const removeButton = (asset: BrandAsset) => (
+    <Button
+      size="icon"
+      variant="ghost"
+      className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive"
+      onClick={() => handleDelete(asset)}
+      title="Remove"
+      aria-label={`Remove ${asset.name}`}
+    >
+      <Trash2 className="h-3 w-3" />
+    </Button>
+  );
 
   const renderVoiceValue = (asset: BrandAsset) => {
     const v = asset.metadata?.value;
@@ -445,11 +430,11 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
             <Progress value={completeness} className="h-2 mb-3" />
             <div className="flex flex-wrap gap-2">
               {[
-                { label: "Logo", done: confirmedAssets.some((a) => a.asset_type === "logo" || a.asset_type === "icon" || a.asset_type === "og_image") },
-                { label: "3+ Colors", done: confirmedAssets.filter((a) => a.asset_type === "color").length >= 3 },
-                { label: "Font", done: confirmedAssets.some((a) => a.asset_type === "font") },
-                { label: "Brand Voice", done: confirmedAssets.some((a) => a.asset_type === "brand_voice") },
-                { label: "Value Proposition", done: confirmedAssets.some((a) => a.asset_type === "brand_voice" && a.metadata?.sub_type === "value_proposition") },
+                { label: "Logo", done: breakdown.hasLogo },
+                { label: "3+ Colors", done: breakdown.hasColors },
+                { label: "Font", done: breakdown.hasFont },
+                { label: "Brand Voice", done: breakdown.hasVoice },
+                { label: "Value Proposition", done: breakdown.hasValueProp },
               ].map(({ label, done }) => (
                 <span
                   key={label}
@@ -464,23 +449,6 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
                 </span>
               ))}
             </div>
-            {canGenerateGuidelines && (
-              <div className="mt-3 pt-3 border-t">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleGenerateGuidelines}
-                  disabled={generatingGuidelines}
-                >
-                  {generatingGuidelines ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <BookOpen className="h-4 w-4 mr-2" />
-                  )}
-                  Generate Brand Guidelines
-                </Button>
-              </div>
-            )}
           </CardContent>
         </Card>
       )}
@@ -676,12 +644,13 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
                         </div>
                         <div className="px-2.5 py-2 flex items-center justify-between gap-1">
                           <p className="text-xs font-medium truncate flex-1">{asset.name}</p>
-                          <div className="flex gap-0.5 opacity-0 group-hover:opacity-100">
+                          <div className="flex gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
                             {url && (
                               <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => handleDownload(asset)} aria-label={`Download ${asset.name}`}>
                                 <Download className="h-3 w-3" />
                               </Button>
                             )}
+                            {removeButton(asset)}
                           </div>
                         </div>
                       </div>
@@ -712,7 +681,7 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
                           <p className="text-sm font-medium truncate">{asset.name}</p>
                           <code className="text-xs text-muted-foreground">{colorValue.toUpperCase()}</code>
                         </div>
-                        <div className="flex gap-1 opacity-0 group-hover:opacity-100">
+                        <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
                           <Button
                             size="icon"
                             variant="ghost"
@@ -727,6 +696,7 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
                               <Copy className="h-3.5 w-3.5" />
                             )}
                           </Button>
+                          {removeButton(asset)}
                         </div>
                       </div>
                     );
@@ -751,7 +721,10 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
                     const fontFamily = asset.metadata?.value || asset.name;
                     return (
                       <div key={asset.id} className="rounded-lg border bg-muted/30 p-4">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">{asset.name}</p>
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{asset.name}</p>
+                          {removeButton(asset)}
+                        </div>
                         <p className="text-2xl leading-tight" style={{ fontFamily: `"${fontFamily}", sans-serif` }}>
                           Aa Bb Cc
                         </p>
@@ -810,7 +783,10 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
                 <div className="space-y-3">
                   {legacyVoiceAssets.map((asset) => (
                     <div key={asset.id} className="rounded-lg border bg-muted/30 p-3">
-                      <Badge variant="outline" className="text-xs capitalize mb-2">{asset.asset_type}</Badge>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                          <Badge variant="outline" className="text-xs capitalize">{asset.asset_type}</Badge>
+                          {removeButton(asset)}
+                        </div>
                       <p className="text-sm leading-relaxed">{asset.metadata?.value || asset.name}</p>
                     </div>
                   ))}
@@ -853,11 +829,12 @@ export default function ClientBrandAssetsTab({ clientAccountId, onTabChange, onO
                           {asset.description && <p className="text-xs text-muted-foreground truncate">{asset.description}</p>}
                         </div>
                         {url && (
-                          <Button size="sm" variant="outline" className="h-7 text-xs px-2 opacity-0 group-hover:opacity-100" onClick={() => handleDownload(asset)}>
+                          <Button size="sm" variant="outline" className="h-7 text-xs px-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100" onClick={() => handleDownload(asset)}>
                             <Download className="h-3 w-3 mr-1" />
                             Download
                           </Button>
                         )}
+                        {removeButton(asset)}
                       </div>
                     );
                   })}
