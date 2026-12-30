@@ -1,3 +1,5 @@
+import { pages } from "@/apps/marketingPages";
+import { preloadable } from "@/apps/preloadable";
 import { lazy, Suspense, useEffect } from "react";
 import { initAnalytics, trackPageView } from "@/lib/analytics";
 import { Toaster } from "@/components/ui/toaster";
@@ -12,27 +14,45 @@ import { ChatWidget } from "@/components/ChatWidget";
 import { VoiceNavigation } from "@/components/VoiceNavigation";
 import { Loader2 } from "lucide-react";
 
-const Index = lazy(() => import("@/pages/marketing/Index"));
-const GapAnalysis = lazy(() => import("@/pages/marketing/GapAnalysis"));
-const QuickAnalysis = lazy(() => import("@/pages/marketing/QuickAnalysis"));
-const AboutUs = lazy(() => import("@/pages/marketing/AboutUs"));
-const ScheduleCall = lazy(() => import("@/pages/marketing/ScheduleCall"));
-const System = lazy(() => import("@/pages/marketing/System"));
+const Index = preloadable(pages["/"]);
+const GapAnalysis = preloadable(pages["/gap-analysis"]);
+const QuickAnalysis = preloadable(pages["/quick-analysis"]);
+const AboutUs = preloadable(pages["/about"]);
+const ScheduleCall = preloadable(pages["/schedule"]);
+const System = preloadable(pages["/system"]);
 const Report = lazy(() => import("@/pages/marketing/Report"));
 const QuickReport = lazy(() => import("@/pages/marketing/QuickReport"));
-const Pricing = lazy(() => import("@/pages/marketing/Pricing"));
+const Pricing = preloadable(pages["/pricing"]);
 const Signup = lazy(() => import("@/pages/marketing/Signup"));
-const TierFoundation = lazy(() => import("@/pages/marketing/TierFoundation"));
-const TierGrowth = lazy(() => import("@/pages/marketing/TierGrowth"));
-const TierTransformation = lazy(() => import("@/pages/marketing/TierTransformation"));
+const TierFoundation = preloadable(pages["/pricing/foundation"]);
+const TierGrowth = preloadable(pages["/pricing/growth"]);
+const TierTransformation = preloadable(pages["/pricing/transformation"]);
 const NotFound = lazy(() => import("@/pages/marketing/NotFound"));
 const ARBusinessCard = lazy(() => import("@/pages/marketing/ARBusinessCard"));
 const ARPresentation = lazy(() => import("@/pages/marketing/ARPresentation"));
 const Dashboard = lazy(() => import("@/pages/marketing/Dashboard"));
 const LegacyReportRedirect = lazy(() => import("@/pages/marketing/LegacyReportRedirect"));
 const EmailPreferences = lazy(() => import("@/pages/marketing/EmailPreferences"));
-const PrivacyPolicy = lazy(() => import("@/pages/marketing/PrivacyPolicy"));
-const TermsOfService = lazy(() => import("@/pages/marketing/TermsOfService"));
+const PrivacyPolicy = preloadable(pages["/privacy-policy"]);
+const TermsOfService = preloadable(pages["/terms-of-service"]);
+
+const prerendered: Record<string, { preload: () => Promise<unknown> }> = {
+  "/": Index,
+  "/gap-analysis": GapAnalysis,
+  "/quick-analysis": QuickAnalysis,
+  "/about": AboutUs,
+  "/schedule": ScheduleCall,
+  "/system": System,
+  "/pricing": Pricing,
+  "/pricing/foundation": TierFoundation,
+  "/pricing/growth": TierGrowth,
+  "/pricing/transformation": TierTransformation,
+  "/privacy-policy": PrivacyPolicy,
+  "/terms-of-service": TermsOfService,
+};
+
+/** Loads the current page's code before the first render replaces the prerendered HTML. */
+export const preloadPage = (path: string) => prerendered[path.replace(/(.)\/$/, "$1")]?.preload();
 
 function PageLoader() {
   return (

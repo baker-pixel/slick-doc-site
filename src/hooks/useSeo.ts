@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 const SITE = "https://www.orangedoormarketing.com";
 
-interface SeoOptions {
+export interface SeoOptions {
   title: string;
   description: string;
   /** Path such as "/pricing". Defaults to the current pathname. */
@@ -24,6 +24,10 @@ function setMeta(selector: string, attr: "name" | "property", key: string, value
  * so without this every URL ships the homepage's tags. Googlebot executes JS and reads these.
  */
 export function useSeo({ title, description, path }: SeoOptions) {
+  // Effects don't run in the build-time render, so hand the values to src/prerender.tsx.
+  if (typeof window === "undefined") {
+    (globalThis as { __seo?: SeoOptions }).__seo = { title, description, path };
+  }
   useEffect(() => {
     const url = SITE + (path ?? window.location.pathname).replace(/\/$/, "");
     document.title = title;

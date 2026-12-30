@@ -13,18 +13,6 @@
   ],
   "rewrites": [
     {
-      "source": "/(about|system|pricing|schedule|gap-analysis|quick-analysis|portfolio|signup|report|ar-card|ar-presentation|email-preferences|privacy-policy|terms|terms-of-service|admin|portal)/?",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/(pricing/foundation|pricing/growth|pricing/transformation|portal/auth)/?",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/(report|quick-report|dashboard|view-as)/([^/]+)/?",
-      "destination": "/index.html"
-    },
-    {
       "source": "/(.*)",
       "has": [
         {
@@ -32,7 +20,19 @@
           "value": "(admin|client)\\..*"
         }
       ],
-      "destination": "/index.html"
+      "destination": "/app.html"
+    },
+    {
+      "source": "/(about|system|pricing|pricing/foundation|pricing/growth|pricing/transformation|schedule|quick-analysis|gap-analysis|privacy-policy|terms-of-service)/?",
+      "destination": "/$1/index.html"
+    },
+    {
+      "source": "/(portfolio|signup|report|ar-card|ar-presentation|email-preferences|terms|admin|portal|portal/auth)/?",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/(report|quick-report|dashboard|view-as)/([^/]+)/?",
+      "destination": "/app.html"
     }
   ],
   "headers": [
