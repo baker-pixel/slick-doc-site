@@ -4,6 +4,9 @@
  * On localhost returns same origin so dev works without subdomains.
  */
 export function getClientPortalOrigin(): string {
+  // Build-time prerender has no window.
+  if (typeof window === "undefined") return "https://client.orangedoormarketing.com";
+
   const { hostname, protocol } = window.location;
 
   if (hostname === "localhost" || hostname === "127.0.0.1") {
@@ -22,6 +25,9 @@ export function getClientPortalOrigin(): string {
  * paths from client./admin. subdomains.
  */
 export function getMarketingOrigin(): string {
+  // Build-time prerender has no window.
+  if (typeof window === "undefined") return "https://orangedoormarketing.com";
+
   const { hostname, protocol } = window.location;
 
   if (hostname === "localhost" || hostname === "127.0.0.1") {

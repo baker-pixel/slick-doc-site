@@ -1,22 +1,16 @@
-import { useEffect } from "react";
+import { useSeo } from "@/hooks/useSeo";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 
 const TermsOfService = () => {
   const lastUpdated = "November 25, 2026";
 
-  useEffect(() => {
-    document.title = "Terms of Service | Orange Door Marketing";
-    const desc =
-      "Terms of Service for Orange Door Marketing's website, client portal, and integrations with third-party platforms such as Google, LinkedIn, and Meta.";
-    let meta = document.querySelector('meta[name="description"]');
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.setAttribute("name", "description");
-      document.head.appendChild(meta);
-    }
-    meta.setAttribute("content", desc);
-  }, []);
+  useSeo({
+    title: "Terms of Service | Orange Door Marketing",
+    description:
+      "Terms of Service for Orange Door Marketing's website, client portal, and integrations with third-party platforms such as Google, LinkedIn, and Meta.",
+    path: "/terms-of-service",
+  });
 
   const h2 = "font-serif text-2xl text-foreground";
   const link = "text-primary underline";

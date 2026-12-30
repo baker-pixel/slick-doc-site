@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/prerender.mjs",
     "build:dev": "vite build --mode development",
     "build:api": "node scripts/bundle-report-renderer.mjs",
-    "vercel-build": "npm run build:api && vite build",
+    "vercel-build": "npm run build:api && vite build && node scripts/prerender.mjs",
     "lint": "eslint .",
     "check:email-links": "node scripts/check-email-links.mjs",
     "smoke:quick-analysis": "node scripts/smoke-quick-analysis.mjs",

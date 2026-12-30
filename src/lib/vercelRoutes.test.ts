@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
+import { pages } from "../apps/marketingPages";
 
 // Unknown URLs must 404, so vercel.json lists every app route. A route missing there would
 // work on in-app navigation but 404 on reload or from an email link.
@@ -23,5 +24,15 @@ describe("vercel.json rewrites", () => {
   it("lets unknown URLs 404", () => {
     expect(matches("/nope-xyz")).toBe(false);
     expect(matches("/pricing/nope")).toBe(false);
+  });
+});
+
+describe("prerendered pages", () => {
+  it("are all routed and listed in the sitemap", () => {
+    const sitemap = readFileSync("public/sitemap.xml", "utf8");
+    for (const path of Object.keys(pages)) {
+      expect(matches(path), path).toBe(true);
+      expect(sitemap, path).toContain(`<loc>https://www.orangedoormarketing.com${path}</loc>`);
+    }
   });
 });
