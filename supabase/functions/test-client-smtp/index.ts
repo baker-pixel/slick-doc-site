@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendViaClientEmail } from "../_shared/client/clientEmailSend.ts";
+import { withoutAuthFailures } from "../_shared/outreach/mailboxHealth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -82,8 +83,9 @@ serve(async (req) => {
     // "needs verification" instead of a bare "Connected" for a mailbox that
     // has never actually been proven to send/receive (see the bad from-email
     // bounce this was added for -- saving a row never confirmed deliverability).
-    const meta = { ...(cred.token_metadata as Record<string, unknown> ?? {}) };
+    let meta = { ...(cred.token_metadata as Record<string, unknown> ?? {}) };
     if (result.sent) {
+      meta = withoutAuthFailures(meta); // resumes paused outreach
       meta.verified = true;
       meta.verified_at = new Date().toISOString();
       delete meta.last_test_error;

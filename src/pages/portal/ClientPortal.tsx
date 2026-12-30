@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { setViewAsActive } from "@/lib/viewAsClient";
 import { toast } from "@/hooks/use-toast";
 import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
+import { MailboxPausedBanner } from "@/components/client-portal/MailboxPausedBanner";
 import { ClientPortalSidebar, type PortalTab, type BadgeCounts, type ClientTier } from "@/components/client-portal/ClientPortalSidebar";
 
 import { usePortalPreferences } from "@/hooks/use-portal-preferences";
@@ -597,6 +598,9 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
                   clientAccountId={portalUser.client_account_id}
                   onOpenBilling={() => handleTabChange("invoices")}
                 />
+              )}
+              {portalUser && (
+                <MailboxPausedBanner key={activeTab} clientAccountId={portalUser.client_account_id} onFix={() => handleTabChange("prospects")} />
               )}
               <ErrorBoundary key={activeTab} variant="inline">
                 {renderContent()}
