@@ -36,7 +36,8 @@ async function bootstrap() {
     const { ClientApp } = await import("./apps/ClientApp.tsx");
     App = ClientApp;
   } else {
-    const { MarketingApp } = await import("./apps/MarketingApp.tsx");
+    const { MarketingApp, preloadPage } = await import("./apps/MarketingApp.tsx");
+    await preloadPage(window.location.pathname);
     App = MarketingApp;
   }
 
