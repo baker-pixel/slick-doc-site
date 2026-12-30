@@ -12,9 +12,9 @@
 //   off     nothing is built
 //   shadow  the brief is built and stored for inspection; captions ignore it
 //   live    captions get each channel's line
-import { tierPolicy } from "../billing/tierPolicy.ts";
+import { tierPolicy } from "../../billing/tierPolicy.ts";
 import { allocateCounts, windowQuota } from "./channelPlan.ts";
-import { reviewMode } from "../client/cycleReview.ts";
+import { reviewMode } from "../../client/cycleReview.ts";
 import { getSocialPillarDetails } from "./socialStrategy.ts";
 import { channelShares, channelWeights, evidenceLine, writeStrategistBrief, type ChannelEvidence, type SocialBrief } from "./strategist.ts";
 

@@ -5,8 +5,8 @@ import { getClientBrandKit, brandKitToPromptBlock } from "../../_shared/client/b
 import {
   getRecentContentFeedback, feedbackToPromptBlock,
   getRecentApprovedContent, approvedContentToPromptBlock,
-} from "../../_shared/social/contentFeedback.ts";
-import { critiqueContentBatch, qaNeedsAttention, type QaVerdict } from "../../_shared/social/contentQa.ts";
+} from "../../_shared/copy/contentFeedback.ts";
+import { critiqueContentBatch, qaNeedsAttention, type QaVerdict } from "../../_shared/copy/contentQa.ts";
 
 const BRAND_VOICE_JOB_TYPES = new Set(["content_generation", "email_sequence"]);
 

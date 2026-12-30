@@ -7,7 +7,7 @@ import {
   checkSchedule,
   CLIENT_EDITABLE_PLATFORMS,
   CLIENT_EDITABLE_STATUSES,
-} from "../_shared/social/clientPostEdit.ts";
+} from "../_shared/social/publisher/clientPostEdit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

@@ -1,4 +1,4 @@
-import { aiTellViolations } from "../copy/aiTells.ts";
+import { aiTellViolations } from "../../copy/aiTells.ts";
 // Variety engine for the social agent's captions.
 //
 // Topic memory alone (topicLedger.ts) stops the SAME SUBJECT repeating, but a

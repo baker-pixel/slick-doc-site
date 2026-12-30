@@ -1,5 +1,5 @@
-import { callAIJson, MODELS } from "../ai/ai.ts";
-import type { PostFormat } from "./postVariety.ts";
+import { callAIJson, MODELS } from "../../ai/ai.ts";
+import type { PostFormat } from "../writer/postVariety.ts";
 
 export interface PostBrief {
   angle: string;

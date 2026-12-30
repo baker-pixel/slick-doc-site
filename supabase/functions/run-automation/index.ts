@@ -33,7 +33,7 @@ import { setupSalesEnablement } from "./handlers/setup-sales-enablement.ts";
 import { scheduleStrategyCall } from "./handlers/schedule-strategy-call.ts";
 import { optimizeCrmPipeline } from "./handlers/optimize-crm-pipeline.ts";
 import { createFullAnalyticsSuite } from "./handlers/create-full-analytics-suite.ts";
-import { upsertSocialStrategy } from "../_shared/social/socialStrategy.ts";
+import { upsertSocialStrategy } from "../_shared/social/strategist/socialStrategy.ts";
 import { tierPolicy } from "../_shared/billing/tierPolicy.ts";
 import { notifyClientBlocked } from "../_shared/client/clientAlerts.ts";
 

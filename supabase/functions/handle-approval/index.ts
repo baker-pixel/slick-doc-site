@@ -2,8 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { isServiceRequest } from "../_shared/core/auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callAI, callAIJson, MODELS, NO_FABRICATION_GUARDRAIL } from "../_shared/ai/ai.ts";
-import { isUsableCaption } from "../_shared/social/captionGate.ts";
-import { learnFromImageFeedback, rememberLikedImage } from "../_shared/social/image/imageTaste.ts";
+import { isUsableCaption } from "../_shared/social/writer/captionGate.ts";
+import { learnFromImageFeedback, rememberLikedImage } from "../_shared/social/designer/imageTaste.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

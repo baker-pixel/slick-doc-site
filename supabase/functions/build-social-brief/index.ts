@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/core/http.ts";
 import { requirePipelineAuth } from "../_shared/core/auth.ts";
-import { buildSocialBrief } from "../_shared/social/socialBrief.ts";
+import { buildSocialBrief } from "../_shared/social/strategist/socialBrief.ts";
 
 // Builds the social strategy brief for one client's current cycle.
 //   { client_id }                 -> returns the brief, saves nothing (a dry run)

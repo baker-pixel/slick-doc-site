@@ -11,8 +11,8 @@
 // at, and never one the admin explicitly cancelled (publish_status
 // superseded/cancelled -- see the admin delete action).
 
-import { logActivity } from "../core/activityLog.ts";
-import { logAlert } from "../client/alerts.ts";
+import { logActivity } from "../../core/activityLog.ts";
+import { logAlert } from "../../client/alerts.ts";
 
 export interface OrphanApproval {
   id: string;

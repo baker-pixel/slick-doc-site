@@ -2,7 +2,7 @@
 // Only transformation is capped here: it is sold as 20 posts/month and the
 // scheduler's candidate pattern is built to cover that. Other tiers keep the
 // original uncapped behaviour (see the note in auto-schedule-content).
-import { tierPolicy } from "../billing/tierPolicy.ts";
+import { tierPolicy } from "../../billing/tierPolicy.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BILLING_MONTH_DAYS = 30;

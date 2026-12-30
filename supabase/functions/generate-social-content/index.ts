@@ -3,12 +3,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/core/http.ts";
 import { callAI, AIError, NO_FABRICATION_GUARDRAIL } from "../_shared/ai/ai.ts";
 import { checkClientOrAdminAuth } from "../_shared/core/auth.ts";
-import { buildComposerPrompt, pickComposerPlatform, splitHashtags } from "../_shared/social/composerPrompt.ts";
+import { buildComposerPrompt, pickComposerPlatform, splitHashtags } from "../_shared/social/writer/composerPrompt.ts";
 import { getClientBrandKit, brandKitToPromptBlock } from "../_shared/client/brandKit.ts";
 import { usableClaimsByClient, claimsToPrompt } from "../_shared/client/claims.ts";
-import { buildCreativeImage, loadRecentImageLedger } from "../_shared/social/image/creativeImagePrompt.ts";
-import { adModeOn, buildAdImage, loadAdReferences } from "../_shared/social/image/adCreative.ts";
-import { withBrandDesign } from "../_shared/social/image/brandDesign.ts";
+import { buildCreativeImage, loadRecentImageLedger } from "../_shared/social/designer/creativeImagePrompt.ts";
+import { adModeOn, buildAdImage, loadAdReferences } from "../_shared/social/designer/adCreative.ts";
+import { withBrandDesign } from "../_shared/social/designer/brandDesign.ts";
 import { composerUsage, reserveComposerUse, releaseComposerUse, quotaMessage } from "../_shared/billing/composerQuota.ts";
 import { editGptImage, generateGptImage, persistGeneratedImage } from "../_shared/ai/gptImage.ts";
 

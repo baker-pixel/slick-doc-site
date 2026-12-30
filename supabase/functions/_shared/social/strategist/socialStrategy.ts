@@ -4,10 +4,10 @@
 // by fill-scheduled-content so every post ladders up to a pillar instead of
 // being an ad-hoc one-off.
 
-import { callAIJson, MODELS } from "../ai/ai.ts";
-import type { TierPolicy } from "../billing/tierPolicy.ts";
-import { hasBusinessContext } from "../client/businessContext.ts";
-import { billingPeriodStart } from "../billing/billingPeriod.ts";
+import { callAIJson, MODELS } from "../../ai/ai.ts";
+import type { TierPolicy } from "../../billing/tierPolicy.ts";
+import { hasBusinessContext } from "../../client/businessContext.ts";
+import { billingPeriodStart } from "../../billing/billingPeriod.ts";
 
 interface StrategyClient {
   id: string;

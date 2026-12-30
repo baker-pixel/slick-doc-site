@@ -4,7 +4,7 @@
 // loaded best-effort, so one broken table degrades the view (listed in `gaps`)
 // instead of failing the whole call. Nothing here writes.
 import { tierPolicy, type TierPolicy } from "../billing/tierPolicy.ts";
-import { getRecentApprovedContent, getRecentContentFeedback } from "../social/contentFeedback.ts";
+import { getRecentApprovedContent, getRecentContentFeedback } from "../copy/contentFeedback.ts";
 import { getClientBrandKit } from "./brandKit.ts";
 
 export type Engine = "seo" | "social" | "prospect" | "reporting";
