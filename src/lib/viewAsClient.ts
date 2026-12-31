@@ -1,6 +1,6 @@
-// "View as client": an admin opens a client's portal read-only. The portal runs
-// as the admin's own session (nothing is impersonated), and while this mode is
-// on, every Supabase request that could change data is refused here, in one
+// "View as client": an admin opens a client's portal, read-only until they switch
+// editing on. The portal runs as the admin's own session (nothing is impersonated),
+// and while read-only, every Supabase request that could change data is refused here, in one
 // place, so no tab, button or background effect in the portal can write.
 //
 // Reads (GET/HEAD) always pass. POST-based reads must be listed below; anything

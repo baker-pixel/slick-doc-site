@@ -24,7 +24,6 @@ import { PortalTab } from "./ClientPortalSidebar";
 import { CompanyContextCard } from "./CompanyContextCard";
 import { WhatWeKnowCard } from "./WhatWeKnowCard";
 import { TeamCard } from "./TeamCard";
-import { isViewAsActive } from "@/lib/viewAsClient";
 import { CollapsibleSection } from "./PortalUI";
 
 interface ClientSettingsTabProps {
@@ -230,7 +229,8 @@ export function ClientSettingsTab({ userId, clientAccountId, onPreferencesChange
       {/* Read-only summary of everything we hold, with where each line came from */}
       <WhatWeKnowCard clientAccountId={clientAccountId} onNavigate={onNavigate} />
 
-      {!isViewAsActive() && <TeamCard />}
+      {/* Team changes need the client's own login (manage-team), so never shown to an admin. */}
+      {!window.location.pathname.startsWith("/view-as/") && <TeamCard />}
 
       {/* Company Context */}
       <div id="company-context">

@@ -96,6 +96,8 @@ const tabDescriptions: Record<PortalTab, string> = {
  */
 export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: string } = {}) {
   const viewAs = !!viewAsClientId;
+  // Admin view starts read-only; the banner button lets the admin act for the client.
+  const [editing, setEditing] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const intentionalSignOutRef = useRef(false);
@@ -185,7 +187,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
           .eq("id", portalUser!.client_account_id)
           .maybeSingle();
 
-        if (!viewAs && account && account.onboarded_at === null) {
+        if ((!viewAs || editing) && account && account.onboarded_at === null) {
           await supabase
             .from("client_accounts")
             .update({ onboarded_at: new Date().toISOString() })
@@ -297,6 +299,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
   // (for their name and per-user data) instead of looking up the signed-in user.
   useEffect(() => {
     if (!viewAsClientId) return;
+    setEditing(false);
     setViewAsActive(true); // before any tab mounts, so nothing can write
     let cancelled = false;
     (async () => {
@@ -407,6 +410,10 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
   };
 
   const exitViewAs = () => navigate("/admin");
+  const toggleEditing = () => {
+    setViewAsActive(editing);
+    setEditing(!editing);
+  };
 
   const clientName = portalUser 
     ? `${portalUser.first_name || ''} ${portalUser.last_name || ''}`.trim() || undefined
@@ -552,8 +559,13 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
         <div className="sticky top-0 z-50 flex items-center gap-3 border-b border-amber-500/40 bg-amber-500/15 px-4 py-2 text-sm text-amber-900 dark:text-amber-100 backdrop-blur">
           <Eye className="h-4 w-4 shrink-0" />
           <span className="flex-1 min-w-0 truncate">
-            Viewing <strong>{clientAccount?.business_name ?? "client"}</strong> as admin. Read-only: nothing you click here changes their account.
+            Viewing <strong>{clientAccount?.business_name ?? "client"}</strong> as admin. {editing
+              ? "Editing is on: what you do here changes their account for real."
+              : "Read-only: nothing you click here changes their account."}
           </span>
+          <Button size="sm" variant={editing ? "destructive" : "default"} onClick={toggleEditing} className="h-7 shrink-0">
+            {editing ? "Stop editing" : "Make changes for client"}
+          </Button>
           <Button size="sm" variant="outline" onClick={exitViewAs} className="h-7 shrink-0">Exit</Button>
         </div>
       )}
@@ -602,7 +614,7 @@ export default function ClientPortal({ viewAsClientId }: { viewAsClientId?: stri
               {portalUser && (
                 <MailboxPausedBanner key={activeTab} clientAccountId={portalUser.client_account_id} onFix={() => handleTabChange("prospects")} />
               )}
-              <ErrorBoundary key={activeTab} variant="inline">
+              <ErrorBoundary key={`${activeTab}-${editing}`} variant="inline">
                 {renderContent()}
               </ErrorBoundary>
             </div>
