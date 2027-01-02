@@ -12,6 +12,7 @@ import { PageTransition } from "@/components/PageTransition";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { ChatWidget } from "@/components/ChatWidget";
 import { Loader2 } from "lucide-react";
+import { Analytics } from "@vercel/analytics/react";
 
 const Index = preloadable(pages["/"]);
 const GapAnalysis = preloadable(pages["/gap-analysis"]);
@@ -123,6 +124,7 @@ export function MarketingApp() {
           <AnimatedRoutes />
           <ChatWidget />
         </BrowserRouter>
+        <Analytics />
       </TooltipProvider>
     </QueryClientProvider>
   );
